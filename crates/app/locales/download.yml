@@ -1,6 +1,6 @@
 _version: 2
-# UI text: the download dialog (a URL into the folder the dialog opened on, through
-# mc-downloader). %{name} is substituted.
+# UI text: the download dialog (mc-downloader, in the folder the dialog opened on).
+# %{name} is substituted.
 
 download.title:
   en: Download
@@ -13,17 +13,17 @@ download.title:
   ru: "Скачать"
   fr: "Télécharger"
   ko: "다운로드"
-download.dest:
-  en: "Save to %{path}"
-  zh-TW: "儲存到 %{path}"
-  zh-CN: "保存到 %{path}"
-  de: "Speichern unter %{path}"
-  es: "Guardar en %{path}"
-  pt-BR: "Salvar em %{path}"
-  ja: "%{path} に保存"
-  ru: "Сохранить в %{path}"
-  fr: "Enregistrer dans %{path}"
-  ko: "%{path}에 저장"
+download.folder:
+  en: Folder
+  zh-TW: 資料夾
+  zh-CN: 文件夹
+  de: Ordner
+  es: Carpeta
+  pt-BR: Pasta
+  ja: フォルダー
+  ru: "Папка"
+  fr: "Dossier"
+  ko: "폴더"
 download.url:
   en: URL
   zh-TW: URL
@@ -35,28 +35,72 @@ download.url:
   ru: URL
   fr: URL
   ko: URL
-download.url_hint:
-  en: "https://example.com/file.zip"
-  zh-TW: "https://example.com/file.zip"
-  zh-CN: "https://example.com/file.zip"
-  de: "https://example.com/file.zip"
-  es: "https://example.com/file.zip"
-  pt-BR: "https://example.com/file.zip"
-  ja: "https://example.com/file.zip"
-  ru: "https://example.com/file.zip"
-  fr: "https://example.com/file.zip"
-  ko: "https://example.com/file.zip"
-download.start:
-  en: Download
-  zh-TW: 下載
-  zh-CN: 下载
-  de: Herunterladen
-  es: Descargar
-  pt-BR: Baixar
-  ja: ダウンロード
-  ru: "Скачать"
-  fr: "Télécharger"
-  ko: "다운로드"
+download.mirrors:
+  en: "Mirrors (comma-separated)"
+  zh-TW: "鏡像（逗號分隔）"
+  zh-CN: "镜像（逗号分隔）"
+  de: "Spiegel (kommagetrennt)"
+  es: "Espejos (separados por comas)"
+  pt-BR: "Espelhos (separados por vírgulas)"
+  ja: "ミラー（カンマ区切り）"
+  ru: "Зеркала (через запятую)"
+  fr: "Miroirs (séparés par des virgules)"
+  ko: "미러 (쉼표로 구분)"
+download.force:
+  en: Overwrite if it exists
+  zh-TW: 已存在時覆寫
+  zh-CN: 已存在时覆盖
+  de: Überschreiben, wenn vorhanden
+  es: Sobrescribir si existe
+  pt-BR: Substituir se existir
+  ja: 存在すれば上書き
+  ru: "Перезаписать, если существует"
+  fr: "Remplacer s'il existe"
+  ko: "존재하면 덮어쓰기"
+download.pack_file:
+  en: "Modpack file (.mrpack or .zip)"
+  zh-TW: "整合包檔案（.mrpack 或 .zip）"
+  zh-CN: "整合包文件（.mrpack 或 .zip）"
+  de: "Modpack-Datei (.mrpack oder .zip)"
+  es: "Archivo de modpack (.mrpack o .zip)"
+  pt-BR: "Arquivo de modpack (.mrpack ou .zip)"
+  ja: "MOD パックファイル (.mrpack または .zip)"
+  ru: "Файл модпака (.mrpack или .zip)"
+  fr: "Fichier de modpack (.mrpack ou .zip)"
+  ko: "모드팩 파일 (.mrpack 또는 .zip)"
+download.version:
+  en: "Minecraft version (e.g. 1.20.1)"
+  zh-TW: "Minecraft 版本（例如 1.20.1）"
+  zh-CN: "Minecraft 版本（例如 1.20.1）"
+  de: "Minecraft-Version (z. B. 1.20.1)"
+  es: "Versión de Minecraft (p. ej. 1.20.1)"
+  pt-BR: "Versão do Minecraft (ex. 1.20.1)"
+  ja: "Minecraft のバージョン（例: 1.20.1）"
+  ru: "Версия Minecraft (например 1.20.1)"
+  fr: "Version de Minecraft (ex. 1.20.1)"
+  ko: "Minecraft 버전 (예: 1.20.1)"
+download.script:
+  en: "Download script (.toml)"
+  zh-TW: "下載腳本（.toml）"
+  zh-CN: "下载脚本（.toml）"
+  de: "Download-Skript (.toml)"
+  es: "Script de descarga (.toml)"
+  pt-BR: "Script de download (.toml)"
+  ja: "ダウンロードスクリプト (.toml)"
+  ru: "Скрипт загрузки (.toml)"
+  fr: "Script de téléchargement (.toml)"
+  ko: "다운로드 스크립트 (.toml)"
+download.parallel:
+  en: Run tasks in parallel
+  zh-TW: 平行執行任務
+  zh-CN: 并行执行任务
+  de: Aufgaben parallel ausführen
+  es: Ejecutar tareas en paralelo
+  pt-BR: Executar tarefas em paralelo
+  ja: タスクを並列実行
+  ru: "Запускать задачи параллельно"
+  fr: "Exécuter les tâches en parallèle"
+  ko: "작업을 병렬로 실행"
 download.cancel:
   en: Cancel
   zh-TW: 取消
@@ -123,17 +167,17 @@ download.cancelled:
   ru: "Отменено"
   fr: "Annulé"
   ko: "취소됨"
-download.empty_url:
-  en: "Enter a URL first."
-  zh-TW: "請先輸入 URL。"
-  zh-CN: "请先输入 URL。"
-  de: "Zuerst eine URL eingeben."
-  es: "Introduce una URL primero."
-  pt-BR: "Digite uma URL primeiro."
-  ja: "先に URL を入力してください。"
-  ru: "Сначала введите URL."
-  fr: "Saisissez d'abord une URL."
-  ko: "먼저 URL을 입력하세요."
+download.missing:
+  en: Fill in the fields this mode needs.
+  zh-TW: 請填寫這個模式需要的欄位。
+  zh-CN: 请填写这个模式需要的字段。
+  de: Füllen Sie die Felder dieser Betriebsart aus.
+  es: Rellena los campos que necesita este modo.
+  pt-BR: Preencha os campos que este modo precisa.
+  ja: このモードに必要な項目を入力してください。
+  ru: "Заполните поля, нужные этому режиму."
+  fr: "Remplissez les champs nécessaires à ce mode."
+  ko: "이 모드에 필요한 항목을 입력하세요."
 download.no_exe:
   en: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
   zh-TW: "找不到 mc-downloader.exe。請把它放到 arke.exe 旁邊，或設定 MC_DOWNLOADER_EXE。"
@@ -156,3 +200,36 @@ download.spawn_failed:
   ru: "Не удалось запустить mc-downloader: %{error}"
   fr: "Impossible de lancer mc-downloader : %{error}"
   ko: "mc-downloader를 시작할 수 없습니다: %{error}"
+download.mode_pack:
+  en: Modpack
+  zh-TW: 整合包
+  zh-CN: 整合包
+  de: Modpack
+  es: Modpack
+  pt-BR: Modpack
+  ja: MOD パック
+  ru: "Модпак"
+  fr: "Modpack"
+  ko: "모드팩"
+download.mode_vanilla:
+  en: Vanilla
+  zh-TW: 原版
+  zh-CN: 原版
+  de: Vanilla
+  es: Vanilla
+  pt-BR: Vanilla
+  ja: バニラ
+  ru: "Ванилла"
+  fr: "Vanilla"
+  ko: "바닐라"
+download.mode_script:
+  en: Script
+  zh-TW: 腳本
+  zh-CN: 脚本
+  de: Skript
+  es: Script
+  pt-BR: Script
+  ja: スクリプト
+  ru: "Скрипт"
+  fr: "Script"
+  ko: "스크립트"
