@@ -70,6 +70,7 @@ mod cli;
 mod cloud_places;
 mod commands;
 mod crashlog;
+mod download_dialog;
 mod explorer;
 mod external;
 mod finish_first;

@@ -143,6 +143,13 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::workspace::OpenTerminal
     ),
     command!(
+        files
+        "download_url",
+        WORKSPACE,
+        [],
+        crate::workspace::OpenDownloadDialog
+    ),
+    command!(
         "new_window",
         WORKSPACE,
         ["ctrl-n"],

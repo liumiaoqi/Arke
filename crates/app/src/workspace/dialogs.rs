@@ -10,6 +10,7 @@ use gpui::{AppContext as _, Context, Entity, Subscription, Window};
 use super::Workspace;
 use super::events::reopen_path_after_sign_in;
 use crate::archive_password::{ArchivePasswordDialog, ArchivePasswordEvent, PasswordAsk};
+use crate::download_dialog::{DownloadDialog, DownloadEvent};
 use crate::explorer::Explorer;
 use crate::motion::Leaving;
 use crate::net_dialog::{NetDialog, NetDialogEvent, NetDialogKind};
@@ -31,6 +32,10 @@ pub(super) struct Dialogs {
     net_closing: Option<Leaving<Entity<NetDialog>>>,
     /// A cancelled archive password dialog fading out.
     password_closing: Option<Leaving<Entity<ArchivePasswordDialog>>>,
+    /// The download dialog (a URL into the tab's folder, through mc-downloader).
+    download: Option<DownloadSlot>,
+    /// A closed download dialog fading out.
+    download_closing: Option<Leaving<Entity<DownloadDialog>>>,
 }
 
 impl Dialogs {
@@ -53,6 +58,18 @@ impl Dialogs {
             |slot| Some(slot.dialog.clone()),
         )
     }
+
+    /// The download dialog to draw: the open one, or a closed one fading out.
+    pub(super) fn download(&self) -> Option<Entity<DownloadDialog>> {
+        self.download.as_ref().map_or_else(
+            || {
+                self.download_closing
+                    .as_ref()
+                    .map(|ghost| ghost.value.clone())
+            },
+            |slot| Some(slot.dialog.clone()),
+        )
+    }
 }
 
 /// Open archive password dialog, and the pane and archive it extracts.
@@ -68,6 +85,12 @@ struct ArchivePasswordSlot {
 struct NetDialogSlot {
     dialog: Entity<NetDialog>,
     after: Option<(Entity<Explorer>, PathBuf)>,
+    _events: Subscription,
+}
+
+/// Open download dialog.
+struct DownloadSlot {
+    dialog: Entity<DownloadDialog>,
     _events: Subscription,
 }
 
@@ -248,5 +271,55 @@ impl Workspace {
     #[cfg(test)]
     pub(crate) fn net_dialog_for_test(&self) -> Option<Entity<NetDialog>> {
         self.dialogs.net.as_ref().map(|slot| slot.dialog.clone())
+    }
+
+    /// Opens the download dialog on the active pane's folder.
+    pub(crate) fn open_download_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialogs.download.is_some() {
+            return;
+        }
+        let Some(dest) = self
+            .active_view()
+            .read(cx)
+            .current_path()
+            .map(std::path::Path::to_path_buf)
+        else {
+            return;
+        };
+        // mc-downloader writes local files; a server location has no local path.
+        if arke_core::remote::is_remote(&dest) {
+            return;
+        }
+        let dialog = cx.new(|cx| DownloadDialog::new(dest, window, cx));
+        let events = cx.subscribe_in(&dialog, window, Self::on_download_dialog);
+        self.dialogs.download = Some(DownloadSlot {
+            dialog,
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    fn on_download_dialog(
+        &mut self,
+        _: &Entity<DownloadDialog>,
+        event: &DownloadEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(slot) = self.dialogs.download.take() else {
+            return;
+        };
+        self.focus_active(window, cx);
+        match event {
+            DownloadEvent::Closed => {
+                Leaving::start(
+                    self,
+                    slot.dialog,
+                    |this| &mut this.dialogs.download_closing,
+                    cx,
+                );
+            }
+        }
+        cx.notify();
     }
 }

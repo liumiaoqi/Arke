@@ -1333,6 +1333,17 @@ cmd.open_terminal:
   ru: "Открыть в Терминале"
   fr: "Ouvrir dans Terminal"
   ko: "터미널에서 열기"
+cmd.download_url:
+  en: Download URL to This Folder
+  zh-TW: 下載 URL 到此資料夾
+  zh-CN: 下载 URL 到此文件夹
+  de: URL in diesen Ordner herunterladen
+  es: Descargar URL a esta carpeta
+  pt-BR: Baixar URL para esta pasta
+  ja: URL をこのフォルダーにダウンロード
+  ru: "Скачать URL в эту папку"
+  fr: "Télécharger l'URL dans ce dossier"
+  ko: "이 폴더로 URL 다운로드"
 cmd.new_window:
   en: New window
   zh-TW: 新增視窗

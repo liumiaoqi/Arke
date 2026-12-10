@@ -1,0 +1,158 @@
+_version: 2
+# UI text: the download dialog (a URL into the folder the dialog opened on, through
+# mc-downloader). %{name} is substituted.
+
+download.title:
+  en: Download
+  zh-TW: 下載
+  zh-CN: 下载
+  de: Herunterladen
+  es: Descargar
+  pt-BR: Baixar
+  ja: ダウンロード
+  ru: "Скачать"
+  fr: "Télécharger"
+  ko: "다운로드"
+download.dest:
+  en: "Save to %{path}"
+  zh-TW: "儲存到 %{path}"
+  zh-CN: "保存到 %{path}"
+  de: "Speichern unter %{path}"
+  es: "Guardar en %{path}"
+  pt-BR: "Salvar em %{path}"
+  ja: "%{path} に保存"
+  ru: "Сохранить в %{path}"
+  fr: "Enregistrer dans %{path}"
+  ko: "%{path}에 저장"
+download.url:
+  en: URL
+  zh-TW: URL
+  zh-CN: URL
+  de: URL
+  es: URL
+  pt-BR: URL
+  ja: URL
+  ru: URL
+  fr: URL
+  ko: URL
+download.url_hint:
+  en: "https://example.com/file.zip"
+  zh-TW: "https://example.com/file.zip"
+  zh-CN: "https://example.com/file.zip"
+  de: "https://example.com/file.zip"
+  es: "https://example.com/file.zip"
+  pt-BR: "https://example.com/file.zip"
+  ja: "https://example.com/file.zip"
+  ru: "https://example.com/file.zip"
+  fr: "https://example.com/file.zip"
+  ko: "https://example.com/file.zip"
+download.start:
+  en: Download
+  zh-TW: 下載
+  zh-CN: 下载
+  de: Herunterladen
+  es: Descargar
+  pt-BR: Baixar
+  ja: ダウンロード
+  ru: "Скачать"
+  fr: "Télécharger"
+  ko: "다운로드"
+download.cancel:
+  en: Cancel
+  zh-TW: 取消
+  zh-CN: 取消
+  de: Abbrechen
+  es: Cancelar
+  pt-BR: Cancelar
+  ja: キャンセル
+  ru: "Отмена"
+  fr: "Annuler"
+  ko: "취소"
+download.close:
+  en: Close
+  zh-TW: 關閉
+  zh-CN: 关闭
+  de: Schließen
+  es: Cerrar
+  pt-BR: Fechar
+  ja: 閉じる
+  ru: "Закрыть"
+  fr: "Fermer"
+  ko: "닫기"
+download.running:
+  en: "Downloading…"
+  zh-TW: "下載中…"
+  zh-CN: "下载中…"
+  de: "Wird heruntergeladen…"
+  es: "Descargando…"
+  pt-BR: "Baixando…"
+  ja: "ダウンロード中…"
+  ru: "Загрузка…"
+  fr: "Téléchargement…"
+  ko: "다운로드 중…"
+download.done:
+  en: Finished
+  zh-TW: 完成
+  zh-CN: 完成
+  de: Fertig
+  es: Terminado
+  pt-BR: Concluído
+  ja: 完了
+  ru: "Готово"
+  fr: "Terminé"
+  ko: "완료"
+download.failed:
+  en: "Failed (exit code %{code})"
+  zh-TW: "失敗（退出碼 %{code}）"
+  zh-CN: "失败（退出码 %{code}）"
+  de: "Fehlgeschlagen (Exit-Code %{code})"
+  es: "Falló (código de salida %{code})"
+  pt-BR: "Falhou (código de saída %{code})"
+  ja: "失敗（終了コード %{code}）"
+  ru: "Ошибка (код выхода %{code})"
+  fr: "Échec (code de sortie %{code})"
+  ko: "실패 (종료 코드 %{code})"
+download.cancelled:
+  en: Cancelled
+  zh-TW: 已取消
+  zh-CN: 已取消
+  de: Abgebrochen
+  es: Cancelado
+  pt-BR: Cancelado
+  ja: キャンセル済み
+  ru: "Отменено"
+  fr: "Annulé"
+  ko: "취소됨"
+download.empty_url:
+  en: "Enter a URL first."
+  zh-TW: "請先輸入 URL。"
+  zh-CN: "请先输入 URL。"
+  de: "Zuerst eine URL eingeben."
+  es: "Introduce una URL primero."
+  pt-BR: "Digite uma URL primeiro."
+  ja: "先に URL を入力してください。"
+  ru: "Сначала введите URL."
+  fr: "Saisissez d'abord une URL."
+  ko: "먼저 URL을 입력하세요."
+download.no_exe:
+  en: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
+  zh-TW: "找不到 mc-downloader.exe。請把它放到 arke.exe 旁邊，或設定 MC_DOWNLOADER_EXE。"
+  zh-CN: "找不到 mc-downloader.exe。请把它放到 arke.exe 旁边，或设置 MC_DOWNLOADER_EXE。"
+  de: "mc-downloader.exe wurde nicht gefunden. Legen Sie es neben arke.exe oder setzen Sie MC_DOWNLOADER_EXE."
+  es: "No se encontró mc-downloader.exe. Colócalo junto a arke.exe o define MC_DOWNLOADER_EXE."
+  pt-BR: "mc-downloader.exe não foi encontrado. Coloque-o ao lado de arke.exe ou defina MC_DOWNLOADER_EXE."
+  ja: "mc-downloader.exe が見つかりません。arke.exe の隣に置くか、MC_DOWNLOADER_EXE を設定してください。"
+  ru: "mc-downloader.exe не найден. Положите его рядом с arke.exe или задайте MC_DOWNLOADER_EXE."
+  fr: "mc-downloader.exe introuvable. Placez-le à côté d'arke.exe ou définissez MC_DOWNLOADER_EXE."
+  ko: "mc-downloader.exe를 찾을 수 없습니다. arke.exe 옆에 두거나 MC_DOWNLOADER_EXE를 설정하세요."
+download.spawn_failed:
+  en: "Could not start mc-downloader: %{error}"
+  zh-TW: "無法啟動 mc-downloader：%{error}"
+  zh-CN: "无法启动 mc-downloader：%{error}"
+  de: "mc-downloader konnte nicht gestartet werden: %{error}"
+  es: "No se pudo iniciar mc-downloader: %{error}"
+  pt-BR: "Não foi possível iniciar o mc-downloader: %{error}"
+  ja: "mc-downloader を起動できません: %{error}"
+  ru: "Не удалось запустить mc-downloader: %{error}"
+  fr: "Impossible de lancer mc-downloader : %{error}"
+  ko: "mc-downloader를 시작할 수 없습니다: %{error}"
