@@ -200,6 +200,193 @@ download.spawn_failed:
   ru: "Не удалось запустить mc-downloader: %{error}"
   fr: "Impossible de lancer mc-downloader : %{error}"
   ko: "mc-downloader를 시작할 수 없습니다: %{error}"
+download.hint_exists:
+  en: The file is already there. Tick overwrite to replace it.
+  zh-TW: 檔案已存在。勾選「已存在時覆寫」可取代它。
+  zh-CN: 文件已存在。勾选「已存在时覆盖」可替换它。
+  de: Die Datei ist bereits vorhanden. Aktivieren Sie „Überschreiben“, um sie zu ersetzen.
+  es: El archivo ya existe. Marca «Sobrescribir» para reemplazarlo.
+  pt-BR: O arquivo já existe. Marque «Substituir» para trocá-lo.
+  ja: ファイルは既にあります。上書きするには「存在すれば上書き」を有効にしてください。
+  ru: "Файл уже существует. Включите перезапись, чтобы заменить его."
+  fr: "Le fichier existe déjà. Cochez « Remplacer » pour l'écraser."
+  ko: "파일이 이미 있습니다. 덮어쓰려면 '존재하면 덮어쓰기'를 선택하세요."
+download.hint_checksum:
+  en: The file did not match its checksum. Try downloading it again.
+  zh-TW: 檔案校驗不符。請重新下載。
+  zh-CN: 文件校验不符。请重新下载。
+  de: Die Prüfsumme stimmt nicht. Laden Sie die Datei erneut herunter.
+  es: La suma de comprobación no coincide. Vuelve a descargarlo.
+  pt-BR: A soma de verificação não confere. Baixe de novo.
+  ja: チェックサムが一致しません。もう一度ダウンロードしてください。
+  ru: "Контрольная сумма не совпала. Скачайте файл заново."
+  fr: "La somme de contrôle ne correspond pas. Retéléchargez le fichier."
+  ko: "체크섬이 일치하지 않습니다. 다시 다운로드하세요."
+download.hint_unsafe:
+  en: mc-downloader refused an unsafe path.
+  zh-TW: mc-downloader 拒絕了不安全的落地路徑。
+  zh-CN: mc-downloader 拒绝了不安全的落地路径。
+  de: mc-downloader hat einen unsicheren Pfad abgelehnt.
+  es: mc-downloader rechazó una ruta insegura.
+  pt-BR: O mc-downloader recusou um caminho inseguro.
+  ja: mc-downloader が安全でないパスを拒否しました。
+  ru: "mc-downloader отклонил небезопасный путь."
+  fr: "mc-downloader a refusé un chemin non sûr."
+  ko: "mc-downloader가 안전하지 않은 경로를 거부했습니다."
+download.hint_source:
+  en: A download source may be missing from mc-downloader's configuration.
+  zh-TW: mc-downloader 的設定裡可能缺少下載源。
+  zh-CN: mc-downloader 的配置里可能缺少下载源。
+  de: In der Konfiguration von mc-downloader fehlt vielleicht eine Download-Quelle.
+  es: Puede faltar una fuente de descarga en la configuración de mc-downloader.
+  pt-BR: Pode faltar uma fonte de download na configuração do mc-downloader.
+  ja: mc-downloader の設定にダウンロード元がない可能性があります。
+  ru: "В конфигурации mc-downloader может не хватать источника загрузки."
+  fr: "Une source de téléchargement manque peut-être dans la configuration de mc-downloader."
+  ko: "mc-downloader 설정에 다운로드 소스가 없을 수 있습니다."
+download.hint_not_found:
+  en: The server said the file was not found (404).
+  zh-TW: 伺服器回報找不到檔案（404）。
+  zh-CN: 服务器报告找不到文件（404）。
+  de: Der Server meldet, die Datei wurde nicht gefunden (404).
+  es: El servidor dice que no encontró el archivo (404).
+  pt-BR: O servidor diz que o arquivo não foi encontrado (404).
+  ja: サーバーはファイルが見つからないと応答しました (404)。
+  ru: "Сервер сообщил, что файл не найден (404)."
+  fr: "Le serveur indique que le fichier est introuvable (404)."
+  ko: "서버가 파일을 찾을 수 없다고 응답했습니다 (404)."
+download.hint_access:
+  en: Access denied. Check the folder's permissions or pick another one.
+  zh-TW: 拒絕存取。請檢查資料夾權限或換一個。
+  zh-CN: 访问被拒绝。请检查文件夹权限或换一个。
+  de: Zugriff verweigert. Prüfen Sie die Berechtigungen des Ordners oder wählen Sie einen anderen.
+  es: Acceso denegado. Revisa los permisos de la carpeta o elige otra.
+  pt-BR: Acesso negado. Verifique as permissões da pasta ou escolha outra.
+  ja: アクセスが拒否されました。フォルダーの権限を確認するか、別の場所を選んでください。
+  ru: "Доступ запрещён. Проверьте права на папку или выберите другую."
+  fr: "Accès refusé. Vérifiez les droits du dossier ou choisissez-en un autre."
+  ko: "액세스가 거부되었습니다. 폴더 권한을 확인하거나 다른 폴더를 선택하세요."
+download.hint_disk:
+  en: Not enough disk space.
+  zh-TW: 磁碟空間不足。
+  zh-CN: 磁盘空间不足。
+  de: Nicht genügend Speicherplatz.
+  es: No hay suficiente espacio en disco.
+  pt-BR: Espaço em disco insuficiente.
+  ja: ディスクの空き容量が足りません。
+  ru: "Не хватает места на диске."
+  fr: "Espace disque insuffisant."
+  ko: "디스크 공간이 부족합니다."
+download.hint_network:
+  en: Network problem. Check the connection or the mirror.
+  zh-TW: 網路問題。請檢查連線或鏡像。
+  zh-CN: 网络问题。请检查连接或镜像。
+  de: Netzwerkproblem. Prüfen Sie die Verbindung oder den Spiegel.
+  es: Problema de red. Revisa la conexión o el espejo.
+  pt-BR: Problema de rede. Verifique a conexão ou o espelho.
+  ja: ネットワークの問題です。接続かミラーを確認してください。
+  ru: "Проблема с сетью. Проверьте подключение или зеркало."
+  fr: "Problème de réseau. Vérifiez la connexion ou le miroir."
+  ko: "네트워크 문제입니다. 연결이나 미러를 확인하세요."
+download.hint_usage:
+  en: The arguments are wrong. Check the fields for this mode.
+  zh-TW: 參數不對。請檢查這個模式的欄位。
+  zh-CN: 参数不对。请检查这个模式的字段。
+  de: Die Argumente stimmen nicht. Prüfen Sie die Felder dieser Betriebsart.
+  es: Los argumentos no son válidos. Revisa los campos de este modo.
+  pt-BR: Os argumentos estão errados. Verifique os campos deste modo.
+  ja: 引数が正しくありません。このモードの項目を確認してください。
+  ru: "Аргументы неверны. Проверьте поля этого режима."
+  fr: "Les arguments sont incorrects. Vérifiez les champs de ce mode."
+  ko: "인자가 올바르지 않습니다. 이 모드의 항목을 확인하세요."
+download.summary_failed:
+  en: "Failed: %{class}"
+  zh-TW: "失敗：%{class}"
+  zh-CN: "失败：%{class}"
+  de: "Fehlgeschlagen: %{class}"
+  es: "Falló: %{class}"
+  pt-BR: "Falhou: %{class}"
+  ja: "失敗: %{class}"
+  ru: "Ошибка: %{class}"
+  fr: "Échec : %{class}"
+  ko: "실패: %{class}"
+download.summary_bytes:
+  en: "%{size} downloaded"
+  zh-TW: "已下載 %{size}"
+  zh-CN: "已下载 %{size}"
+  de: "%{size} heruntergeladen"
+  es: "%{size} descargados"
+  pt-BR: "%{size} baixados"
+  ja: "%{size} ダウンロード済み"
+  ru: "Загружено %{size}"
+  fr: "%{size} téléchargés"
+  ko: "%{size} 다운로드됨"
+download.summary_time:
+  en: "%{seconds} s"
+  zh-TW: "%{seconds} 秒"
+  zh-CN: "%{seconds} 秒"
+  de: "%{seconds} s"
+  es: "%{seconds} s"
+  pt-BR: "%{seconds} s"
+  ja: "%{seconds} 秒"
+  ru: "%{seconds} с"
+  fr: "%{seconds} s"
+  ko: "%{seconds}초"
+download.summary_retries:
+  en: "%{count} retries"
+  zh-TW: "重試 %{count} 次"
+  zh-CN: "重试 %{count} 次"
+  de: "%{count} Wiederholungen"
+  es: "%{count} reintentos"
+  pt-BR: "%{count} tentativas"
+  ja: "%{count} 回再試行"
+  ru: "Повторов: %{count}"
+  fr: "%{count} nouvelles tentatives"
+  ko: "%{count}회 재시도"
+download.summary_sources:
+  en: "%{count} source failures"
+  zh-TW: "下載源失敗 %{count} 次"
+  zh-CN: "下载源失败 %{count} 次"
+  de: "%{count} Quellenfehler"
+  es: "%{count} fallos de fuente"
+  pt-BR: "%{count} falhas de fonte"
+  ja: "ダウンロード元の失敗 %{count} 回"
+  ru: "Сбоев источников: %{count}"
+  fr: "%{count} échecs de source"
+  ko: "소스 실패 %{count}회"
+download.build_known:
+  en: recognized
+  zh-TW: 已識別
+  zh-CN: 已识别
+  de: erkannt
+  es: reconocido
+  pt-BR: reconhecido
+  ja: 認識済み
+  ru: "распознан"
+  fr: "reconnu"
+  ko: "인식됨"
+download.build_mismatch:
+  en: "hash mismatch, falling back to the log"
+  zh-TW: "雜湊不符，回退到日誌模式"
+  zh-CN: "哈希不符，回退到日志模式"
+  de: "Hash stimmt nicht, Rückfall auf das Protokoll"
+  es: "hash distinto, se usa el registro"
+  pt-BR: "hash diferente, usando o log"
+  ja: "ハッシュ不一致、ログ表示にフォールバック"
+  ru: "хэш не совпал, откат к журналу"
+  fr: "empreinte différente, retour au journal"
+  ko: "해시 불일치, 로그로 대체"
+download.build_unpinned:
+  en: "no pinned hash, probing"
+  zh-TW: "沒有釘住的雜湊，改用探測"
+  zh-CN: "没有钉住的哈希，改用探测"
+  de: "kein festgelegter Hash, wird geprüft"
+  es: "sin hash fijado, se sondea"
+  pt-BR: "sem hash fixado, sondando"
+  ja: "固定ハッシュなし、機能を確認"
+  ru: "хэш не закреплён, проверка возможностей"
+  fr: "aucune empreinte fixée, sondage"
+  ko: "고정 해시 없음, 기능 확인 중"
 download.mode_pack:
   en: Modpack
   zh-TW: 整合包

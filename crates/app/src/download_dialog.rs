@@ -7,7 +7,8 @@
 //! its binary, and the process boundary keeps Arke's build simple. Closing the dialog or Cancel
 //! kills the child; its `.part` and `.part.state` stay, so starting it again resumes.
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
@@ -88,12 +89,271 @@ enum Status {
 
 /// What the child process reports to the dialog.
 enum Line {
-    /// One line of its output (stdout or stderr).
-    Out(String),
+    /// One line of its output; `error` for stderr.
+    Out { text: String, error: bool },
     /// It ended with this exit code (`None`: the code could not be read).
     Done(Option<i32>),
     /// It was killed on request.
     Cancelled,
+}
+
+/// A line in the dialog's log.
+#[derive(Clone)]
+struct LogLine {
+    text: SharedString,
+    /// From stderr: the downloader's complaints, drawn in the danger color.
+    error: bool,
+}
+
+/// What a failed run most likely was, guessed from its last lines. Best effort until
+/// mc-downloader reports structured errors (golden-courtyard/mc-downloader#25).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hint {
+    Exists,
+    Checksum,
+    UnsafePath,
+    Source,
+    NotFound,
+    Access,
+    Disk,
+    Network,
+    /// The command line itself was wrong (exit code 2).
+    Usage,
+}
+
+impl Hint {
+    /// From the recent output, most specific first.
+    fn detect(lines: &[LogLine]) -> Option<Self> {
+        let text = lines
+            .iter()
+            .rev()
+            .take(40)
+            .map(|line| line.text.to_lowercase())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let has = |needles: &[&str]| needles.iter().any(|needle| text.contains(needle));
+        if has(&["already exists"]) {
+            Some(Self::Exists)
+        } else if has(&["unsafe path"]) {
+            Some(Self::UnsafePath)
+        } else if has(&["checksum", "sha-1", "sha1", "sha256", "hash mismatch"]) {
+            Some(Self::Checksum)
+        } else if has(&["[source]", "no source", "source is not"]) {
+            Some(Self::Source)
+        } else if has(&["404"]) {
+            Some(Self::NotFound)
+        } else if has(&["access denied", "permission denied", "os error 5"]) {
+            Some(Self::Access)
+        } else if has(&["no space", "disk full", "os error 112"]) {
+            Some(Self::Disk)
+        } else if has(&["dns", "timed out", "timeout", "connection", "connect", "tls"]) {
+            Some(Self::Network)
+        } else {
+            None
+        }
+    }
+
+    fn text(self) -> SharedString {
+        match self {
+            Self::Exists => t!("download.hint_exists").into_owned().into(),
+            Self::Checksum => t!("download.hint_checksum").into_owned().into(),
+            Self::UnsafePath => t!("download.hint_unsafe").into_owned().into(),
+            Self::Source => t!("download.hint_source").into_owned().into(),
+            Self::NotFound => t!("download.hint_not_found").into_owned().into(),
+            Self::Access => t!("download.hint_access").into_owned().into(),
+            Self::Disk => t!("download.hint_disk").into_owned().into(),
+            Self::Network => t!("download.hint_network").into_owned().into(),
+            Self::Usage => t!("download.hint_usage").into_owned().into(),
+        }
+    }
+}
+
+/// One structured progress line: mc-downloader's `--json-progress`
+/// (golden-courtyard/mc-downloader#25). Unknown fields and future versions are ignored.
+#[derive(serde::Deserialize)]
+struct ProgressLine {
+    #[serde(default)]
+    task: u32,
+    /// Required: a log line that happens to be JSON is not progress.
+    done: Option<u64>,
+    #[serde(default)]
+    total: u64,
+    #[serde(default)]
+    speed: u64,
+    #[serde(default)]
+    eta: Option<u64>,
+    #[serde(default)]
+    state: TaskState,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TaskState {
+    #[default]
+    Running,
+    Done,
+    Failed,
+}
+
+/// What one task of a run shows.
+#[derive(Clone, Copy, Debug, Default)]
+struct TaskProgress {
+    done: u64,
+    /// 0: length unknown (the downloader streams to EOF).
+    total: u64,
+    speed: u64,
+    eta: Option<u64>,
+    state: TaskState,
+}
+
+/// The fields of mc-downloader's `.mc-run-summary.json` the dialog shows
+/// (golden-courtyard/mc-downloader#22). Unknown fields are ignored.
+#[derive(serde::Deserialize)]
+struct Summary {
+    #[serde(default)]
+    ok: bool,
+    #[serde(default)]
+    error_class: Option<String>,
+    #[serde(default)]
+    bytes: u64,
+    #[serde(default)]
+    retries: u64,
+    #[serde(default)]
+    sources: Vec<SourceSummary>,
+    #[serde(default)]
+    timings_ms: Timings,
+}
+
+#[derive(serde::Deserialize, Default)]
+struct Timings {
+    #[serde(default)]
+    metadata: u64,
+    #[serde(default)]
+    transfer: u64,
+}
+
+#[derive(serde::Deserialize)]
+struct SourceSummary {
+    #[serde(default)]
+    failures: u64,
+}
+
+impl Summary {
+    /// The lines of the result card.
+    fn lines(&self) -> Vec<SharedString> {
+        let failures: u64 = self.sources.iter().map(|source| source.failures).sum();
+        let seconds = (self.timings_ms.metadata + self.timings_ms.transfer) as f64 / 1000.0;
+        let mut lines = Vec::new();
+        lines.push(if self.ok {
+            t!("download.done").into_owned().into()
+        } else {
+            let class = self.error_class.as_deref().unwrap_or("?");
+            t!("download.summary_failed", class = class).into_owned().into()
+        });
+        lines.push(t!("download.summary_bytes", size = human_bytes(self.bytes)).into_owned().into());
+        lines.push(t!("download.summary_time", seconds = format!("{seconds:.1}")).into_owned().into());
+        if self.retries > 0 {
+            lines.push(t!("download.summary_retries", count = self.retries).into_owned().into());
+        }
+        if failures > 0 {
+            lines.push(t!("download.summary_sources", count = failures).into_owned().into());
+        }
+        lines
+    }
+}
+
+/// How the downloader binary was identified.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Build {
+    /// Its SHA-256 matches the pinned one: what it supports is known.
+    Known,
+    /// A hash is pinned and this binary differs from it.
+    Mismatch,
+    /// There is no pinned hash to compare with.
+    Unpinned,
+}
+
+/// The SHA-256 of the downloader build this fork was tested with, when no
+/// `mc-downloader.sha256` sits next to the exe. Filled in when a build is adopted.
+const EXPECTED_SHA256: Option<&str> = None;
+
+/// The version it reports, its SHA-256, and whether it is the pinned build.
+fn identify_downloader(exe: &Path) -> (Option<String>, Option<String>, Build) {
+    let mut command = Command::new(exe);
+    command
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let version = command
+        .output()
+        .ok()
+        .and_then(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .next()
+                .map(|line| line.trim().to_owned())
+        })
+        .filter(|line| !line.is_empty());
+    let hash = sha256_file(exe);
+    let build = match (expected_sha256(exe), hash.as_deref()) {
+        (None, _) | (_, None) => Build::Unpinned,
+        (Some(expected), Some(hash)) if expected.eq_ignore_ascii_case(hash) => Build::Known,
+        (Some(_), Some(_)) => Build::Mismatch,
+    };
+    (version, hash, build)
+}
+
+/// The pinned hash: a `mc-downloader.sha256` next to the exe wins over the constant, so a local
+/// build is adopted by writing one file rather than rebuilding Arke.
+fn expected_sha256(exe: &Path) -> Option<String> {
+    let file = exe.with_file_name("mc-downloader.sha256");
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| text.split_whitespace().next().map(str::to_owned))
+        .filter(|hash| !hash.is_empty())
+        .or_else(|| EXPECTED_SHA256.map(str::to_owned))
+}
+
+fn sha256_file(path: &Path) -> Option<String> {
+    use sha2::Digest as _;
+    use std::fmt::Write as _;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hasher = sha2::Sha256::new();
+    let mut buffer = vec![0u8; 64 * 1024];
+    loop {
+        let read = std::io::Read::read(&mut file, &mut buffer).ok()?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        write!(hex, "{byte:02x}").ok()?;
+    }
+    Some(hex)
+}
+
+/// The log's first line of a run: what runs, which bytes, and whether they were identified.
+fn build_line(version: Option<&str>, hash: Option<&str>, build: Build) -> String {
+    let version = version.unwrap_or("mc-downloader");
+    let hash = hash.map_or_else(
+        || "sha256:?".to_owned(),
+        |hash| format!("sha256:{}", &hash[..hash.len().min(8)]),
+    );
+    let state = match build {
+        Build::Known => t!("download.build_known").into_owned(),
+        Build::Mismatch => t!("download.build_mismatch").into_owned(),
+        Build::Unpinned => t!("download.build_unpinned").into_owned(),
+    };
+    format!("{version}  {hash}  ({state})")
 }
 
 #[expect(
@@ -112,7 +372,15 @@ pub(crate) struct DownloadDialog {
     force: bool,
     parallel: bool,
     focus: FocusHandle,
-    lines: Vec<SharedString>,
+    lines: Vec<LogLine>,
+    /// What a failed run most likely was, shown under the status.
+    hint: Option<Hint>,
+    /// The tasks of a structured run, by the downloader's task id.
+    tasks: BTreeMap<u32, TaskProgress>,
+    /// The run summary read after the child ended, if it wrote one.
+    summary: Option<Summary>,
+    /// Where this run's summary goes (`--summary`), read and removed when it ends.
+    summary_path: Option<PathBuf>,
     status: Status,
     exit: Option<i32>,
     appear: bool,
@@ -159,6 +427,10 @@ impl DownloadDialog {
             parallel: false,
             focus: cx.focus_handle(),
             lines: Vec::new(),
+            hint: None,
+            tasks: BTreeMap::new(),
+            summary: None,
+            summary_path: None,
             status: Status::Idle,
             exit: None,
             appear: true,
@@ -239,9 +511,17 @@ impl DownloadDialog {
         Some(args)
     }
 
-    fn note(&mut self, line: String, cx: &mut Context<Self>) {
-        if !line.is_empty() && self.lines.last().is_none_or(|last| last.as_ref() != line) {
-            self.lines.push(line.into());
+    fn note(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
+        if !text.is_empty()
+            && self
+                .lines
+                .last()
+                .is_none_or(|last| last.text.as_ref() != text)
+        {
+            self.lines.push(LogLine {
+                text: text.into(),
+                error,
+            });
             if self.lines.len() > MAX_LINES {
                 self.lines.drain(..self.lines.len() - MAX_LINES);
             }
@@ -253,14 +533,48 @@ impl DownloadDialog {
         if self.status == Status::Running {
             return;
         }
-        let Some(args) = self.command_args(cx) else {
-            self.note(t!("download.missing").into_owned(), cx);
+        let Some(mut args) = self.command_args(cx) else {
+            self.note(t!("download.missing").into_owned(), true, cx);
             return;
         };
         let Some(exe) = downloader_exe() else {
-            self.note(t!("download.no_exe").into_owned(), cx);
+            self.note(t!("download.no_exe").into_owned(), true, cx);
             return;
         };
+        // Taken before spawning: a second click before the next frame must not start another.
+        self.status = Status::Running;
+        self.exit = None;
+        self.hint = None;
+        self.lines.clear();
+        self.tasks.clear();
+        self.summary = None;
+        self.summary_path = None;
+        // The script mode writes a run summary; a private file, so a stale one is never shown.
+        if self.mode == Mode::Script {
+            let path = summary_path();
+            let _ = std::fs::remove_file(&path);
+            args.push("--summary".to_owned());
+            args.push(path.to_string_lossy().into_owned());
+            self.summary_path = Some(path);
+        }
+        // Identify the build before running it: a pinned hash says what it can do, while a
+        // version string only says what it claims (liumiaoqi/Arke#1).
+        let (version, hash, build) = identify_downloader(&exe);
+        self.note(
+            build_line(version.as_deref(), hash.as_deref(), build),
+            build == Build::Mismatch,
+            cx,
+        );
+        let use_json = match build {
+            Build::Known => true,
+            // Not the pinned bytes: ask the binary itself, and never refuse to run.
+            Build::Mismatch | Build::Unpinned => {
+                supports_json_progress(&exe, args.first().map_or("", String::as_str))
+            }
+        };
+        if use_json {
+            args.push("--json-progress".to_owned());
+        }
         let mut command = Command::new(&exe);
         command
             .args(&args)
@@ -275,8 +589,10 @@ impl DownloadDialog {
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(err) => {
+                self.status = Status::Failed;
                 self.note(
                     t!("download.spawn_failed", error = err.to_string()).into_owned(),
+                    true,
                     cx,
                 );
                 return;
@@ -286,16 +602,14 @@ impl DownloadDialog {
         let (tx, rx) = flume::unbounded::<Line>();
         let (cancel_tx, cancel_rx) = flume::bounded::<()>(1);
         if let Some(stdout) = child.stdout.take() {
-            spawn_reader(stdout, tx.clone());
+            spawn_reader(stdout, tx.clone(), false);
         }
         if let Some(stderr) = child.stderr.take() {
-            spawn_reader(stderr, tx.clone());
+            spawn_reader(stderr, tx.clone(), true);
         }
         spawn_waiter(child, tx, cancel_rx);
 
         self.cancel = Some(cancel_tx);
-        self.status = Status::Running;
-        self.exit = None;
         self.task = Some(cx.spawn(async move |this, cx| {
             while let Ok(line) = rx.recv_async().await {
                 if this.update(cx, |this, cx| this.on_line(line, cx)).is_err() {
@@ -308,9 +622,19 @@ impl DownloadDialog {
 
     fn on_line(&mut self, line: Line, cx: &mut Context<Self>) {
         match line {
-            Line::Out(text) => {
-                if !text.is_empty() && self.lines.last().is_none_or(|last| last.as_ref() != text) {
-                    self.lines.push(text.into());
+            Line::Out { text, error } => {
+                if !error
+                    && text.starts_with('{')
+                    && let Some((task, progress)) = parse_progress(&text)
+                {
+                    self.tasks.insert(task, progress);
+                } else if !text.is_empty()
+                    && self.lines.last().is_none_or(|last| last.text.as_ref() != text)
+                {
+                    self.lines.push(LogLine {
+                        text: text.into(),
+                        error,
+                    });
                     if self.lines.len() > MAX_LINES {
                         self.lines.drain(..self.lines.len() - MAX_LINES);
                     }
@@ -324,6 +648,16 @@ impl DownloadDialog {
                     } else {
                         Status::Failed
                     };
+                }
+                if code == Some(2) {
+                    // clap: the arguments, not the download.
+                    self.hint = Some(Hint::Usage);
+                } else if code != Some(0) {
+                    self.hint = Hint::detect(&self.lines);
+                }
+                if let Some(path) = self.summary_path.take() {
+                    self.summary = read_summary(&path);
+                    let _ = std::fs::remove_file(&path);
                 }
                 self.exit = code;
                 self.cancel = None;
@@ -513,7 +847,12 @@ impl Render for DownloadDialog {
         let running = self.status == Status::Running;
         let ready = !running && self.command_args(cx).is_some();
         let status = self.status_text();
-        let log: Vec<SharedString> = self.lines.iter().rev().take(LOG_SHOWN).rev().cloned().collect();
+        let hint = self.hint.map_or_else(SharedString::default, Hint::text);
+        let log: Vec<LogLine> = self.lines.iter().rev().take(LOG_SHOWN).rev().cloned().collect();
+        let tasks: Vec<(u32, TaskProgress)> =
+            self.tasks.iter().map(|(task, progress)| (*task, *progress)).collect();
+        let show_task = tasks.len() > 1;
+        let summary: Vec<SharedString> = self.summary.as_ref().map_or_default(Summary::lines);
         let modes = self.render_modes(cx);
         let body = self.render_body(window, cx);
         Dialog::new("download-dialog", t!("download.title").into_owned())
@@ -525,6 +864,29 @@ impl Render for DownloadDialog {
             .on_dismiss(cx.listener(|this, _: &gpui::MouseDownEvent, _, cx| this.close(cx)))
             .child(modes)
             .child(body)
+            .when(!tasks.is_empty(), |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(theme::s_4())
+                        .children(tasks.into_iter().map(|(task, progress)| {
+                            progress_row(task, progress, show_task)
+                        })),
+                )
+            })
+            .when(!summary.is_empty(), |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(theme::s_2())
+                        .rounded(theme::r_8())
+                        .bg(theme::wash())
+                        .p(theme::s_8())
+                        .children(summary.into_iter().map(|line| div().child(line))),
+                )
+            })
             .when(!log.is_empty(), |d| {
                 d.child(theme::type_mono(
                     div()
@@ -534,11 +896,22 @@ impl Render for DownloadDialog {
                         .gap(theme::s_2())
                         .max_h(gpui::px(180.))
                         .overflow_hidden()
-                        .children(log),
+                        .children(log.into_iter().map(|line| {
+                            div()
+                                .text_color(if line.error {
+                                    theme::danger()
+                                } else {
+                                    theme::text()
+                                })
+                                .child(line.text)
+                        })),
                 ))
             })
             .when(!status.is_empty(), |d| {
                 d.child(div().text_color(theme::text_muted()).child(status))
+            })
+            .when(!hint.is_empty(), |d| {
+                d.child(div().text_color(theme::danger()).child(hint))
             })
             .buttons(DialogButtons::new(
                 Button::new(
@@ -572,6 +945,145 @@ fn labelled(
         .child(field(input, window, cx))
 }
 
+/// One task's bar and numbers. `show_task` names it when a run has several.
+fn progress_row(task: u32, progress: TaskProgress, show_task: bool) -> impl IntoElement {
+    let fraction = if progress.total == 0 {
+        // Unknown length: nothing to fill, but a finished task is not still running.
+        if progress.state == TaskState::Running {
+            0.0
+        } else {
+            1.0
+        }
+    } else {
+        (progress.done as f32 / progress.total as f32).clamp(0.0, 1.0)
+    };
+    let numbers = if progress.total == 0 {
+        format!("{}  {}", human_bytes(progress.done), human_rate(progress.speed))
+    } else {
+        format!(
+            "{} / {}  {}  ETA {}",
+            human_bytes(progress.done),
+            human_bytes(progress.total),
+            human_rate(progress.speed),
+            mmss(progress.eta.unwrap_or(0))
+        )
+    };
+    let track = div()
+        .h(gpui::px(6.))
+        .w_full()
+        .flex()
+        .rounded(theme::r_4())
+        .bg(theme::wash())
+        .overflow_hidden();
+    let track = if progress.total == 0 && progress.state == TaskState::Running {
+        // Unknown length: a segment traveling the track instead of a fraction.
+        track.child(gpui::AnimationExt::with_animation(
+            div()
+                .h_full()
+                .w(gpui::relative(0.3))
+                .rounded(theme::r_4())
+                .bg(theme::signal()),
+            "download-indeterminate",
+            gpui::Animation::new(Duration::from_millis(900)).repeat(),
+            |el, delta| el.ml(gpui::relative(delta * 0.7)),
+        ))
+    } else {
+        let color = if progress.state == TaskState::Failed {
+            theme::danger()
+        } else {
+            theme::signal()
+        };
+        track.child(div().h_full().w(gpui::relative(fraction)).bg(color))
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(theme::s_2())
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .when(show_task, |d| d.child(format!("#{}", task + 1)))
+                .child(numbers),
+        )
+        .child(track)
+}
+
+/// A structured progress line, if this line is one.
+fn parse_progress(text: &str) -> Option<(u32, TaskProgress)> {
+    let line: ProgressLine = serde_json::from_str(text).ok()?;
+    Some((
+        line.task,
+        TaskProgress {
+            done: line.done?,
+            total: line.total,
+            speed: line.speed,
+            eta: line.eta,
+            state: line.state,
+        },
+    ))
+}
+
+/// Whether this build of the downloader takes `--json-progress` (its issue #25): its help lists
+/// it. A help that fails to run answers no, leaving the plain log.
+fn supports_json_progress(exe: &Path, subcommand: &str) -> bool {
+    let mut command = Command::new(exe);
+    command
+        .arg(subcommand)
+        .arg("--help")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+        .output()
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("--json-progress"))
+}
+
+/// A private file for one run's summary, in the temp folder.
+fn summary_path() -> PathBuf {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    std::env::temp_dir().join(format!(
+        "arke-mc-summary-{}-{stamp}.json",
+        std::process::id()
+    ))
+}
+
+/// The summary a run wrote, if it is there and readable.
+fn read_summary(path: &Path) -> Option<Summary> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// Bytes as the downloader prints them (1024-based).
+fn human_bytes(bytes: u64) -> String {
+    const K: f64 = 1024.0;
+    let value = bytes as f64;
+    if value < K {
+        format!("{bytes} B")
+    } else if value < K * K {
+        format!("{:.1} KB", value / K)
+    } else if value < K * K * K {
+        format!("{:.1} MB", value / (K * K))
+    } else {
+        format!("{:.2} GB", value / (K * K * K))
+    }
+}
+
+fn human_rate(bytes: u64) -> String {
+    format!("{}/s", human_bytes(bytes))
+}
+
+fn mmss(seconds: u64) -> String {
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
+}
+
 /// The downloader this fork calls: `MC_DOWNLOADER_EXE`, else next to arke.exe, else on PATH.
 fn downloader_exe() -> Option<PathBuf> {
     const NAME: &str = "mc-downloader.exe";
@@ -596,19 +1108,26 @@ fn downloader_exe() -> Option<PathBuf> {
 }
 
 /// Sends its output, line by line. Progress lines come back with `\r`, so each part of a line is
-/// sent on its own.
-fn spawn_reader(pipe: impl std::io::Read + Send + 'static, tx: flume::Sender<Line>) {
+/// sent on its own. Read lossily: a file name or a system message in another code page must not
+/// end the log.
+fn spawn_reader(pipe: impl std::io::Read + Send + 'static, tx: flume::Sender<Line>, error: bool) {
     crate::platform::spawn_thread("download-output", move || {
         use std::io::BufRead as _;
-        let reader = std::io::BufReader::new(pipe);
-        for line in reader.lines() {
-            let Ok(line) = line else { break };
-            for part in line.split('\r') {
+        let mut reader = std::io::BufReader::new(pipe);
+        let mut buffer = Vec::new();
+        loop {
+            buffer.clear();
+            match reader.read_until(b'\n', &mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            let text = String::from_utf8_lossy(&buffer);
+            for part in text.split('\r') {
                 let part = part.trim();
                 if part.is_empty() {
                     continue;
                 }
-                if tx.send(Line::Out(part.to_owned())).is_err() {
+                if tx.send(Line::Out { text: part.to_owned(), error }).is_err() {
                     return;
                 }
             }
@@ -643,4 +1162,45 @@ fn spawn_waiter(mut child: Child, tx: flume::Sender<Line>, cancel: flume::Receiv
             std::thread::sleep(POLL);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_lines_parse_and_other_json_does_not() {
+        let (task, progress) = parse_progress(
+            r#"{"v":1,"task":2,"done":1048576,"total":0,"speed":524288,"eta":null,"state":"running","future":true}"#,
+        )
+        .expect("a progress line");
+        assert_eq!(task, 2);
+        assert_eq!(progress.done, 1048576);
+        assert_eq!(progress.total, 0, "unknown length");
+        assert_eq!(progress.state, TaskState::Running);
+
+        assert!(parse_progress("plain log line").is_none());
+        assert!(parse_progress("{ not json").is_none());
+        assert!(
+            parse_progress(r#"{"hello":"world"}"#).is_none(),
+            "JSON without done is a log line"
+        );
+    }
+
+    #[test]
+    fn failed_state_is_kept() {
+        let (_, progress) = parse_progress(
+            r#"{"v":1,"task":0,"done":5,"total":5,"speed":0,"eta":0,"state":"failed"}"#,
+        )
+        .expect("a progress line");
+        assert_eq!(progress.state, TaskState::Failed);
+    }
+
+    #[test]
+    fn numbers_read_like_the_downloader() {
+        assert_eq!(human_bytes(999), "999 B");
+        assert_eq!(human_bytes(2048), "2.0 KB");
+        assert_eq!(human_bytes(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(mmss(125), "02:05");
+    }
 }
