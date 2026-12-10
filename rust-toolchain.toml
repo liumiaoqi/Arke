@@ -1,6 +1,6 @@
-# Pinned so a new stable release can't break the build with new clippy lints
+# Fork: follow the current stable instead of upstream's exact pin.
+# Upstream pins 1.100.0 so a new stable can't break it with new clippy lints;
+# this fork merges upstream regularly and prefers the newest installed stable.
 [toolchain]
-channel = "1.100.0"
-profile = "default"
-components = ["rustfmt", "clippy", "rust-src", "rust-analyzer"]
-targets = ["x86_64-pc-windows-msvc"]
+channel = "stable"
+components = ["rustfmt", "clippy", "rust-src"]
