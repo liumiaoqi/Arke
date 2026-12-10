@@ -1203,4 +1203,42 @@ mod tests {
         assert_eq!(human_bytes(3 * 1024 * 1024), "3.0 MB");
         assert_eq!(mmss(125), "02:05");
     }
+
+    #[test]
+    fn a_pinned_hash_file_is_read() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let exe = dir.path().join("mc-downloader.exe");
+        std::fs::write(&exe, b"x").expect("write");
+        std::fs::write(
+            dir.path().join("mc-downloader.sha256"),
+            "ABCDEF  mc-downloader.exe\n",
+        )
+        .expect("write");
+        assert_eq!(expected_sha256(&exe).as_deref(), Some("ABCDEF"));
+    }
+
+    #[test]
+    fn sha256_matches_a_known_vector() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("abc.bin");
+        std::fs::write(&file, b"abc").expect("write");
+        assert_eq!(
+            sha256_file(&file).as_deref(),
+            Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        );
+    }
+
+    #[test]
+    fn the_run_summary_parses_what_the_downloader_writes() {
+        let summary: Summary = serde_json::from_str(
+            r#"{"version":"0.7.0-rc.2","ok":false,"error_class":"hash_mismatch","bytes":1073741824,"pieces":1024,"sources":[{"id":"assets","pieces":1024,"failures":3,"ewma_bps":5242880}],"retries":12,"resume":{"attempted":true,"skipped_pieces":0},"timings_ms":{"metadata":812,"transfer":21400}}"#,
+        )
+        .expect("the summary");
+        let lines = summary.lines();
+        assert!(lines[0].contains("hash_mismatch"));
+        assert!(lines[1].contains("1.00 GB"));
+        assert!(lines[2].contains("22.2"));
+        assert!(lines[3].contains("12"));
+        assert!(lines[4].contains("3"));
+    }
 }
