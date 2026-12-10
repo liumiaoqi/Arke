@@ -35,6 +35,17 @@ download.url:
   ru: URL
   fr: URL
   ko: URL
+download.name:
+  en: File name (optional)
+  zh-TW: 檔案名稱（選填）
+  zh-CN: 文件名（可选）
+  de: Dateiname (optional)
+  es: Nombre de archivo (opcional)
+  pt-BR: Nome do arquivo (opcional)
+  ja: ファイル名（任意）
+  ru: "Имя файла (необязательно)"
+  fr: "Nom du fichier (facultatif)"
+  ko: "파일 이름 (선택)"
 download.mirrors:
   en: "Mirrors (comma-separated)"
   zh-TW: "鏡像（逗號分隔）"
@@ -57,6 +68,50 @@ download.force:
   ru: "Перезаписать, если существует"
   fr: "Remplacer s'il existe"
   ko: "존재하면 덮어쓰기"
+download.no_cd:
+  en: Ignore the server's file name
+  zh-TW: 忽略伺服器給的檔名
+  zh-CN: 忽略服务器给的文件名
+  de: Den Dateinamen des Servers ignorieren
+  es: Ignorar el nombre que da el servidor
+  pt-BR: Ignorar o nome dado pelo servidor
+  ja: サーバーが返すファイル名を使わない
+  ru: "Не брать имя файла с сервера"
+  fr: "Ignorer le nom de fichier du serveur"
+  ko: "서버가 준 파일 이름 무시"
+download.sha1:
+  en: SHA-1 (optional)
+  zh-TW: SHA-1（選填）
+  zh-CN: SHA-1（可选）
+  de: SHA-1 (optional)
+  es: SHA-1 (opcional)
+  pt-BR: SHA-1 (opcional)
+  ja: SHA-1（任意）
+  ru: "SHA-1 (необязательно)"
+  fr: "SHA-1 (facultatif)"
+  ko: "SHA-1 (선택)"
+download.sha256:
+  en: SHA-256 (optional)
+  zh-TW: SHA-256（選填）
+  zh-CN: SHA-256（可选）
+  de: SHA-256 (optional)
+  es: SHA-256 (opcional)
+  pt-BR: SHA-256 (opcional)
+  ja: SHA-256（任意）
+  ru: "SHA-256 (необязательно)"
+  fr: "SHA-256 (facultatif)"
+  ko: "SHA-256 (선택)"
+download.size:
+  en: Size in bytes (optional)
+  zh-TW: 大小（位元組，選填）
+  zh-CN: 大小（字节，可选）
+  de: Größe in Bytes (optional)
+  es: Tamaño en bytes (opcional)
+  pt-BR: Tamanho em bytes (opcional)
+  ja: サイズ（バイト、任意）
+  ru: "Размер в байтах (необязательно)"
+  fr: "Taille en octets (facultatif)"
+  ko: "크기(바이트, 선택)"
 download.pack_file:
   en: "Modpack file (.mrpack or .zip)"
   zh-TW: "整合包檔案（.mrpack 或 .zip）"
@@ -101,6 +156,171 @@ download.parallel:
   ru: "Запускать задачи параллельно"
   fr: "Exécuter les tâches en parallèle"
   ko: "작업을 병렬로 실행"
+download.probe_urls:
+  en: "URLs (comma-separated)"
+  zh-TW: "URL（逗號分隔）"
+  zh-CN: "URL（逗号分隔）"
+  de: "URLs (kommagetrennt)"
+  es: "URLs (separadas por comas)"
+  pt-BR: "URLs (separadas por vírgulas)"
+  ja: "URL（カンマ区切り）"
+  ru: "URL (через запятую)"
+  fr: "URL (séparées par des virgules)"
+  ko: "URL (쉼표로 구분)"
+download.probe_seconds:
+  en: Seconds per URL
+  zh-TW: 每個 URL 測幾秒
+  zh-CN: 每个 URL 测几秒
+  de: Sekunden pro URL
+  es: Segundos por URL
+  pt-BR: Segundos por URL
+  ja: URL ごとの秒数
+  ru: "Секунд на URL"
+  fr: "Secondes par URL"
+  ko: "URL당 초"
+download.verify_paths:
+  en: "Files or folders (comma-separated)"
+  zh-TW: "檔案或資料夾（逗號分隔）"
+  zh-CN: "文件或文件夹（逗号分隔）"
+  de: "Dateien oder Ordner (kommagetrennt)"
+  es: "Archivos o carpetas (separados por comas)"
+  pt-BR: "Arquivos ou pastas (separados por vírgulas)"
+  ja: "ファイルまたはフォルダー（カンマ区切り）"
+  ru: "Файлы или папки (через запятую)"
+  fr: "Fichiers ou dossiers (séparés par des virgules)"
+  ko: "파일 또는 폴더 (쉼표로 구분)"
+download.init_force:
+  en: Overwrite the existing config
+  zh-TW: 覆寫現有設定
+  zh-CN: 覆盖现有配置
+  de: Die vorhandene Konfiguration überschreiben
+  es: Sobrescribir la configuración existente
+  pt-BR: Substituir a configuração existente
+  ja: 既存の設定を上書き
+  ru: "Перезаписать существующую конфигурацию"
+  fr: "Remplacer la configuration existante"
+  ko: "기존 설정 덮어쓰기"
+download.options:
+  en: Options
+  zh-TW: 選項
+  zh-CN: 选项
+  de: Optionen
+  es: Opciones
+  pt-BR: Opções
+  ja: オプション
+  ru: "Параметры"
+  fr: "Options"
+  ko: "옵션"
+download.proxy:
+  en: "Proxy (e.g. http://127.0.0.1:7897)"
+  zh-TW: "代理（例如 http://127.0.0.1:7897）"
+  zh-CN: "代理（例如 http://127.0.0.1:7897）"
+  de: "Proxy (z. B. http://127.0.0.1:7897)"
+  es: "Proxy (p. ej. http://127.0.0.1:7897)"
+  pt-BR: "Proxy (ex. http://127.0.0.1:7897)"
+  ja: "プロキシ（例: http://127.0.0.1:7897）"
+  ru: "Прокси (например http://127.0.0.1:7897)"
+  fr: "Proxy (ex. http://127.0.0.1:7897)"
+  ko: "프록시 (예: http://127.0.0.1:7897)"
+download.retry:
+  en: Retries
+  zh-TW: 重試次數
+  zh-CN: 重试次数
+  de: Wiederholungen
+  es: Reintentos
+  pt-BR: Tentativas
+  ja: 再試行回数
+  ru: "Повторы"
+  fr: "Nouvelles tentatives"
+  ko: "재시도"
+download.concurrency:
+  en: Parallel files
+  zh-TW: 同時下載檔案數
+  zh-CN: 同时下载文件数
+  de: Parallele Dateien
+  es: Archivos en paralelo
+  pt-BR: Arquivos em paralelo
+  ja: 同時ダウンロード数
+  ru: "Параллельных файлов"
+  fr: "Fichiers en parallèle"
+  ko: "동시 파일 수"
+download.piece_conns:
+  en: Connections per file
+  zh-TW: 每個檔案的分片連線數
+  zh-CN: 每个文件的分片连接数
+  de: Verbindungen pro Datei
+  es: Conexiones por archivo
+  pt-BR: Conexões por arquivo
+  ja: ファイルごとの接続数
+  ru: "Соединений на файл"
+  fr: "Connexions par fichier"
+  ko: "파일당 연결 수"
+download.timeout:
+  en: Timeout (seconds)
+  zh-TW: 逾時（秒）
+  zh-CN: 超时（秒）
+  de: Zeitlimit (Sekunden)
+  es: Tiempo de espera (segundos)
+  pt-BR: Tempo limite (segundos)
+  ja: タイムアウト（秒）
+  ru: "Тайм-аут (секунд)"
+  fr: "Délai (secondes)"
+  ko: "시간 제한(초)"
+download.max_speed:
+  en: "Speed limit (e.g. 5M)"
+  zh-TW: "限速（例如 5M）"
+  zh-CN: "限速（例如 5M）"
+  de: "Geschwindigkeitslimit (z. B. 5M)"
+  es: "Límite de velocidad (p. ej. 5M)"
+  pt-BR: "Limite de velocidade (ex. 5M)"
+  ja: "速度制限（例: 5M）"
+  ru: "Ограничение скорости (например 5M)"
+  fr: "Limite de vitesse (ex. 5M)"
+  ko: "속도 제한 (예: 5M)"
+download.config:
+  en: Config file
+  zh-TW: 設定檔
+  zh-CN: 配置文件
+  de: Konfigurationsdatei
+  es: Archivo de configuración
+  pt-BR: Arquivo de configuração
+  ja: 設定ファイル
+  ru: "Файл конфигурации"
+  fr: "Fichier de configuration"
+  ko: "설정 파일"
+download.require_sha1:
+  en: Refuse files without a SHA-1
+  zh-TW: 沒有 SHA-1 就拒絕下載
+  zh-CN: 没有 SHA-1 就拒绝下载
+  de: Dateien ohne SHA-1 ablehnen
+  es: Rechazar archivos sin SHA-1
+  pt-BR: Recusar arquivos sem SHA-1
+  ja: SHA-1 のないファイルを拒否
+  ru: "Отклонять файлы без SHA-1"
+  fr: "Refuser les fichiers sans SHA-1"
+  ko: "SHA-1이 없으면 거부"
+download.queue:
+  en: Queue
+  zh-TW: 加入佇列
+  zh-CN: 加入队列
+  de: Einreihen
+  es: Encolar
+  pt-BR: Enfileirar
+  ja: キューに追加
+  ru: "В очередь"
+  fr: "Mettre en file"
+  ko: "대기열에 추가"
+download.queued:
+  en: "%{count} queued"
+  zh-TW: "佇列中 %{count} 項"
+  zh-CN: "队列中 %{count} 项"
+  de: "%{count} eingereiht"
+  es: "%{count} en cola"
+  pt-BR: "%{count} na fila"
+  ja: "%{count} 件待機中"
+  ru: "В очереди: %{count}"
+  fr: "%{count} en attente"
+  ko: "%{count}개 대기 중"
 download.cancel:
   en: Cancel
   zh-TW: 取消
@@ -299,6 +519,39 @@ download.hint_usage:
   ru: "Аргументы неверны. Проверьте поля этого режима."
   fr: "Les arguments sont incorrects. Vérifiez les champs de ce mode."
   ko: "인자가 올바르지 않습니다. 이 모드의 항목을 확인하세요."
+download.build_known:
+  en: recognized
+  zh-TW: 已識別
+  zh-CN: 已识别
+  de: erkannt
+  es: reconocido
+  pt-BR: reconhecido
+  ja: 認識済み
+  ru: "распознан"
+  fr: "reconnu"
+  ko: "인식됨"
+download.build_mismatch:
+  en: "hash mismatch, falling back to the log"
+  zh-TW: "雜湊不符，回退到日誌模式"
+  zh-CN: "哈希不符，回退到日志模式"
+  de: "Hash stimmt nicht, Rückfall auf das Protokoll"
+  es: "hash distinto, se usa el registro"
+  pt-BR: "hash diferente, usando o log"
+  ja: "ハッシュ不一致、ログ表示にフォールバック"
+  ru: "хэш не совпал, откат к журналу"
+  fr: "empreinte différente, retour au journal"
+  ko: "해시 불일치, 로그로 대체"
+download.build_unpinned:
+  en: "no pinned hash, probing"
+  zh-TW: "沒有釘住的雜湊，改用探測"
+  zh-CN: "没有钉住的哈希，改用探测"
+  de: "kein festgelegter Hash, wird geprüft"
+  es: "sin hash fijado, se sondea"
+  pt-BR: "sem hash fixado, sondando"
+  ja: "固定ハッシュなし、機能を確認"
+  ru: "хэш не закреплён, проверка возможностей"
+  fr: "aucune empreinte fixée, sondage"
+  ko: "고정 해시 없음, 기능 확인 중"
 download.summary_failed:
   en: "Failed: %{class}"
   zh-TW: "失敗：%{class}"
@@ -354,39 +607,6 @@ download.summary_sources:
   ru: "Сбоев источников: %{count}"
   fr: "%{count} échecs de source"
   ko: "소스 실패 %{count}회"
-download.build_known:
-  en: recognized
-  zh-TW: 已識別
-  zh-CN: 已识别
-  de: erkannt
-  es: reconocido
-  pt-BR: reconhecido
-  ja: 認識済み
-  ru: "распознан"
-  fr: "reconnu"
-  ko: "인식됨"
-download.build_mismatch:
-  en: "hash mismatch, falling back to the log"
-  zh-TW: "雜湊不符，回退到日誌模式"
-  zh-CN: "哈希不符，回退到日志模式"
-  de: "Hash stimmt nicht, Rückfall auf das Protokoll"
-  es: "hash distinto, se usa el registro"
-  pt-BR: "hash diferente, usando o log"
-  ja: "ハッシュ不一致、ログ表示にフォールバック"
-  ru: "хэш не совпал, откат к журналу"
-  fr: "empreinte différente, retour au journal"
-  ko: "해시 불일치, 로그로 대체"
-download.build_unpinned:
-  en: "no pinned hash, probing"
-  zh-TW: "沒有釘住的雜湊，改用探測"
-  zh-CN: "没有钉住的哈希，改用探测"
-  de: "kein festgelegter Hash, wird geprüft"
-  es: "sin hash fijado, se sondea"
-  pt-BR: "sem hash fixado, sondando"
-  ja: "固定ハッシュなし、機能を確認"
-  ru: "хэш не закреплён, проверка возможностей"
-  fr: "aucune empreinte fixée, sondage"
-  ko: "고정 해시 없음, 기능 확인 중"
 download.mode_pack:
   en: Modpack
   zh-TW: 整合包
@@ -420,3 +640,36 @@ download.mode_script:
   ru: "Скрипт"
   fr: "Script"
   ko: "스크립트"
+download.mode_probe:
+  en: Probe
+  zh-TW: 測速
+  zh-CN: 测速
+  de: Messen
+  es: Sondear
+  pt-BR: Sondar
+  ja: 速度測定
+  ru: "Проверка"
+  fr: "Sonder"
+  ko: "속도 측정"
+download.mode_verify:
+  en: Verify
+  zh-TW: 複核
+  zh-CN: 复核
+  de: Prüfen
+  es: Verificar
+  pt-BR: Verificar
+  ja: 検証
+  ru: "Проверить"
+  fr: "Vérifier"
+  ko: "검증"
+download.mode_init:
+  en: Config
+  zh-TW: 設定
+  zh-CN: 配置
+  de: Konfiguration
+  es: Configuración
+  pt-BR: Configuração
+  ja: 設定
+  ru: "Конфигурация"
+  fr: "Configuration"
+  ko: "설정"

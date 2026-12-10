@@ -1,13 +1,15 @@
 //! "Download": runs mc-downloader for the folder the dialog was opened on and shows its output.
 //!
-//! Four modes, the downloader's own subcommands: a URL (`fetch`), a modpack (`pack`), a Minecraft
-//! version (`vanilla`), or a TOML script with several tasks (`run`).
+//! Seven modes, the downloader's own subcommands: a URL (`fetch`), a modpack (`pack`), a
+//! Minecraft version (`vanilla`), a TOML script with several tasks (`run`), mirror speeds
+//! (`probe`), a local check of files (`verify`), or a config template (`init`). A run can be
+//! queued while another one is downloading.
 //!
 //! The download is a child process, not a linked library: mc-downloader's orchestration lives in
 //! its binary, and the process boundary keeps Arke's build simple. Closing the dialog or Cancel
 //! kills the child; its `.part` and `.part.state` stay, so starting it again resumes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
@@ -18,7 +20,7 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use crate::components::{Button, Checkbox, Dialog, DialogButtons, Segmented, segment};
+use crate::components::{Button, Checkbox, Dialog, DialogButtons, DialogWidth, Segmented, segment};
 use crate::net_dialog::{field, label};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
@@ -29,7 +31,7 @@ const CONTEXT: &str = "DownloadDialog";
 /// Lines kept; the dialog shows the last few.
 const MAX_LINES: usize = 500;
 /// Lines the dialog shows.
-const LOG_SHOWN: usize = 12;
+const LOG_SHOWN: usize = 10;
 /// How often the waiter looks at the child.
 const POLL: Duration = Duration::from_millis(50);
 /// No console window for the console program we start.
@@ -53,10 +55,21 @@ enum Mode {
     Pack,
     Vanilla,
     Script,
+    Probe,
+    Verify,
+    Init,
 }
 
 impl Mode {
-    const ALL: [Self; 4] = [Self::Fetch, Self::Pack, Self::Vanilla, Self::Script];
+    const ALL: [Self; 7] = [
+        Self::Fetch,
+        Self::Pack,
+        Self::Vanilla,
+        Self::Script,
+        Self::Probe,
+        Self::Verify,
+        Self::Init,
+    ];
 
     const fn id(self) -> &'static str {
         match self {
@@ -64,6 +77,9 @@ impl Mode {
             Self::Pack => "download-mode-pack",
             Self::Vanilla => "download-mode-vanilla",
             Self::Script => "download-mode-script",
+            Self::Probe => "download-mode-probe",
+            Self::Verify => "download-mode-verify",
+            Self::Init => "download-mode-init",
         }
     }
 
@@ -73,6 +89,9 @@ impl Mode {
             Self::Pack => t!("download.mode_pack").into_owned().into(),
             Self::Vanilla => t!("download.mode_vanilla").into_owned().into(),
             Self::Script => t!("download.mode_script").into_owned().into(),
+            Self::Probe => t!("download.mode_probe").into_owned().into(),
+            Self::Verify => t!("download.mode_verify").into_owned().into(),
+            Self::Init => t!("download.mode_init").into_owned().into(),
         }
     }
 }
@@ -277,100 +296,43 @@ enum Build {
 /// `mc-downloader.sha256` sits next to the exe. Filled in when a build is adopted.
 const EXPECTED_SHA256: Option<&str> = None;
 
-/// The version it reports, its SHA-256, and whether it is the pinned build.
-fn identify_downloader(exe: &Path) -> (Option<String>, Option<String>, Build) {
-    let mut command = Command::new(exe);
-    command
-        .arg("--version")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    let version = command
-        .output()
-        .ok()
-        .and_then(|out| {
-            String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .next()
-                .map(|line| line.trim().to_owned())
-        })
-        .filter(|line| !line.is_empty());
-    let hash = sha256_file(exe);
-    let build = match (expected_sha256(exe), hash.as_deref()) {
-        (None, _) | (_, None) => Build::Unpinned,
-        (Some(expected), Some(hash)) if expected.eq_ignore_ascii_case(hash) => Build::Known,
-        (Some(_), Some(_)) => Build::Mismatch,
-    };
-    (version, hash, build)
-}
-
-/// The pinned hash: a `mc-downloader.sha256` next to the exe wins over the constant, so a local
-/// build is adopted by writing one file rather than rebuilding Arke.
-fn expected_sha256(exe: &Path) -> Option<String> {
-    let file = exe.with_file_name("mc-downloader.sha256");
-    std::fs::read_to_string(file)
-        .ok()
-        .and_then(|text| text.split_whitespace().next().map(str::to_owned))
-        .filter(|hash| !hash.is_empty())
-        .or_else(|| EXPECTED_SHA256.map(str::to_owned))
-}
-
-fn sha256_file(path: &Path) -> Option<String> {
-    use sha2::Digest as _;
-    use std::fmt::Write as _;
-    let mut file = std::fs::File::open(path).ok()?;
-    let mut hasher = sha2::Sha256::new();
-    let mut buffer = vec![0u8; 64 * 1024];
-    loop {
-        let read = std::io::Read::read(&mut file, &mut buffer).ok()?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    let digest = hasher.finalize();
-    let mut hex = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(hex, "{byte:02x}").ok()?;
-    }
-    Some(hex)
-}
-
-/// The log's first line of a run: what runs, which bytes, and whether they were identified.
-fn build_line(version: Option<&str>, hash: Option<&str>, build: Build) -> String {
-    let version = version.unwrap_or("mc-downloader");
-    let hash = hash.map_or_else(
-        || "sha256:?".to_owned(),
-        |hash| format!("sha256:{}", &hash[..hash.len().min(8)]),
-    );
-    let state = match build {
-        Build::Known => t!("download.build_known").into_owned(),
-        Build::Mismatch => t!("download.build_mismatch").into_owned(),
-        Build::Unpinned => t!("download.build_unpinned").into_owned(),
-    };
-    format!("{version}  {hash}  ({state})")
-}
-
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "independent switches of one dialog: appear, leaving, force, parallel"
+    reason = "independent switches of one dialog: force, no-content-disposition, parallel, init force, require SHA-1, options page shown, appear, leaving"
 )]
 pub(crate) struct DownloadDialog {
     mode: Mode,
     /// Where the files go: the pane's folder when it opened, editable.
     folder: Entity<TextInput>,
     url: Entity<TextInput>,
+    name: Entity<TextInput>,
+    sha1: Entity<TextInput>,
+    sha256: Entity<TextInput>,
+    size: Entity<TextInput>,
     mirrors: Entity<TextInput>,
     pack_file: Entity<TextInput>,
     version: Entity<TextInput>,
     script: Entity<TextInput>,
+    probe_urls: Entity<TextInput>,
+    probe_seconds: Entity<TextInput>,
+    verify_paths: Entity<TextInput>,
+    init_dir: Entity<TextInput>,
+    proxy: Entity<TextInput>,
+    retry: Entity<TextInput>,
+    concurrency: Entity<TextInput>,
+    piece_conns: Entity<TextInput>,
+    timeout: Entity<TextInput>,
+    max_speed: Entity<TextInput>,
+    config: Entity<TextInput>,
     force: bool,
+    no_content_disposition: bool,
     parallel: bool,
+    init_force: bool,
+    require_sha1: bool,
+    /// The fields of the "Options" page are shown instead of the mode's.
+    show_options: bool,
+    /// Runs waiting for the current one, as their argument lists.
+    queue: VecDeque<Vec<String>>,
     focus: FocusHandle,
     lines: Vec<LogLine>,
     /// What a failed run most likely was, shown under the status.
@@ -401,30 +363,87 @@ impl Focusable for DownloadDialog {
 
 impl DownloadDialog {
     pub(crate) fn new(dest: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let folder = cx.new(|cx| TextInput::new("", cx).key_stop());
+        let folder = input("", cx);
         folder.update(cx, |input, cx| {
             input.set_text(dest.to_string_lossy().as_ref(), cx);
         });
-        let url = cx.new(|cx| TextInput::new("https://", cx).key_stop());
-        let mirrors = cx.new(|cx| TextInput::new("", cx).key_stop());
-        let pack_file = cx.new(|cx| TextInput::new("modpack.mrpack", cx).key_stop());
-        let version = cx.new(|cx| TextInput::new("1.20.1", cx).key_stop());
-        let script = cx.new(|cx| TextInput::new("tasks.toml", cx).key_stop());
-        let inputs = [&folder, &url, &mirrors, &pack_file, &version, &script]
-            .into_iter()
-            .map(|input| cx.subscribe_in(input, window, Self::on_input))
-            .collect();
+        let url = input("https://", cx);
+        let name = input("", cx);
+        let sha1 = input("", cx);
+        let sha256 = input("", cx);
+        let size = input("", cx);
+        let mirrors = input("", cx);
+        let pack_file = input("modpack.mrpack", cx);
+        let version = input("1.20.1", cx);
+        let script = input("tasks.toml", cx);
+        let probe_urls = input("", cx);
+        let probe_seconds = input("5", cx);
+        let verify_paths = input("", cx);
+        let init_dir = input("", cx);
+        let proxy = input("http://127.0.0.1:7897", cx);
+        let retry = input("3", cx);
+        let concurrency = input("16", cx);
+        let piece_conns = input("4", cx);
+        let timeout = input("30", cx);
+        let max_speed = input("5M", cx);
+        let config = input("", cx);
+        let inputs = [
+            &folder,
+            &url,
+            &name,
+            &sha1,
+            &sha256,
+            &size,
+            &mirrors,
+            &pack_file,
+            &version,
+            &script,
+            &probe_urls,
+            &probe_seconds,
+            &verify_paths,
+            &init_dir,
+            &proxy,
+            &retry,
+            &concurrency,
+            &piece_conns,
+            &timeout,
+            &max_speed,
+            &config,
+        ]
+        .into_iter()
+        .map(|input| cx.subscribe_in(input, window, Self::on_input))
+        .collect();
         window.focus(&url.focus_handle(cx), cx);
         Self {
             mode: Mode::Fetch,
             folder,
             url,
+            name,
+            sha1,
+            sha256,
+            size,
             mirrors,
             pack_file,
             version,
             script,
+            probe_urls,
+            probe_seconds,
+            verify_paths,
+            init_dir,
+            proxy,
+            retry,
+            concurrency,
+            piece_conns,
+            timeout,
+            max_speed,
+            config,
             force: false,
+            no_content_disposition: false,
             parallel: false,
+            init_force: false,
+            require_sha1: false,
+            show_options: false,
+            queue: VecDeque::new(),
             focus: cx.focus_handle(),
             lines: Vec::new(),
             hint: None,
@@ -441,7 +460,7 @@ impl DownloadDialog {
         }
     }
 
-    /// Enter starts, Esc cancels while running or closes.
+    /// Enter starts (or queues), Esc cancels while running or closes.
     fn on_input(
         &mut self,
         _: &Entity<TextInput>,
@@ -458,6 +477,7 @@ impl DownloadDialog {
     }
 
     /// The command line for the mode, or `None` when a field it needs is empty.
+    #[expect(clippy::too_many_lines, reason = "one arm per mode, as the CLI")]
     fn command_args(&self, cx: &Context<Self>) -> Option<Vec<String>> {
         let text = |input: &Entity<TextInput>| input.read(cx).text().trim().to_owned();
         let folder = text(&self.folder);
@@ -468,16 +488,36 @@ impl DownloadDialog {
                     return None;
                 }
                 let mut args = vec!["fetch".to_owned(), url, "--dir".to_owned(), folder];
+                let name = text(&self.name);
+                if !name.is_empty() {
+                    args.extend(["--name".to_owned(), name]);
+                }
+                let sha1 = text(&self.sha1);
+                if !sha1.is_empty() {
+                    args.extend(["--sha1".to_owned(), sha1]);
+                }
+                let sha256 = text(&self.sha256);
+                if !sha256.is_empty() {
+                    args.extend(["--sha256".to_owned(), sha256]);
+                }
+                let size = text(&self.size);
+                if !size.is_empty() {
+                    args.extend(["--size".to_owned(), size]);
+                }
                 for mirror in text(&self.mirrors)
                     .split(',')
                     .map(str::trim)
                     .filter(|mirror| !mirror.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
                 {
-                    args.push("--mirror".to_owned());
-                    args.push(mirror.to_owned());
+                    args.extend(["--mirror".to_owned(), mirror]);
                 }
                 if self.force {
                     args.push("--force".to_owned());
+                }
+                if self.no_content_disposition {
+                    args.push("--no-content-disposition".to_owned());
                 }
                 args
             }
@@ -506,9 +546,74 @@ impl DownloadDialog {
                 }
                 args
             }
+            Mode::Probe => {
+                let urls = split_list(&text(&self.probe_urls));
+                if urls.is_empty() {
+                    return None;
+                }
+                let mut args = vec!["probe".to_owned()];
+                args.extend(urls);
+                let seconds = text(&self.probe_seconds);
+                if !seconds.is_empty() {
+                    args.extend(["--seconds".to_owned(), seconds]);
+                }
+                args
+            }
+            Mode::Verify => {
+                let paths = split_list(&text(&self.verify_paths));
+                if paths.is_empty() {
+                    return None;
+                }
+                let mut args = vec!["verify".to_owned()];
+                args.extend(paths);
+                let sha1 = text(&self.sha1);
+                if !sha1.is_empty() {
+                    args.extend(["--sha1".to_owned(), sha1]);
+                }
+                let sha256 = text(&self.sha256);
+                if !sha256.is_empty() {
+                    args.extend(["--sha256".to_owned(), sha256]);
+                }
+                args
+            }
+            Mode::Init => {
+                let mut args = vec!["init".to_owned()];
+                let dir = text(&self.init_dir);
+                if !dir.is_empty() {
+                    args.extend(["--dir".to_owned(), dir]);
+                }
+                if self.init_force {
+                    args.push("--force".to_owned());
+                }
+                args
+            }
         };
-        args.shrink_to_fit();
+        args.extend(self.advanced_args(cx));
         Some(args)
+    }
+
+    /// The global flags of the Options page, every one only when set.
+    fn advanced_args(&self, cx: &Context<Self>) -> Vec<String> {
+        let text = |input: &Entity<TextInput>| input.read(cx).text().trim().to_owned();
+        let mut args = Vec::new();
+        for (flag, value) in [
+            ("--proxy", text(&self.proxy)),
+            ("--retry", text(&self.retry)),
+            ("--concurrency", text(&self.concurrency)),
+            ("--piece-conns", text(&self.piece_conns)),
+            ("--timeout", text(&self.timeout)),
+            ("--max-speed", text(&self.max_speed)),
+            ("--config", text(&self.config)),
+        ] {
+            if !value.is_empty() {
+                args.push(flag.to_owned());
+                args.push(value);
+            }
+        }
+        if self.require_sha1 {
+            args.push("--require-sha1".to_owned());
+        }
+        args
     }
 
     fn note(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
@@ -529,26 +634,33 @@ impl DownloadDialog {
         cx.notify();
     }
 
+    /// Starts the run, or queues it while one is downloading.
     fn start(&mut self, cx: &mut Context<Self>) {
-        if self.status == Status::Running {
-            return;
-        }
-        let Some(mut args) = self.command_args(cx) else {
+        let Some(args) = self.command_args(cx) else {
             self.note(t!("download.missing").into_owned(), true, cx);
             return;
         };
+        if self.status == Status::Running {
+            self.queue.push_back(args);
+            cx.notify();
+            return;
+        }
+        self.run(args, cx);
+    }
+
+    fn run(&mut self, args: Vec<String>, cx: &mut Context<Self>) {
         let Some(exe) = downloader_exe() else {
+            self.status = Status::Failed;
             self.note(t!("download.no_exe").into_owned(), true, cx);
             return;
         };
-        // Taken before spawning: a second click before the next frame must not start another.
         self.status = Status::Running;
         self.exit = None;
         self.hint = None;
-        self.lines.clear();
         self.tasks.clear();
         self.summary = None;
         self.summary_path = None;
+        let mut args = args;
         // The script mode writes a run summary; a private file, so a stale one is never shown.
         if self.mode == Mode::Script {
             let path = summary_path();
@@ -560,21 +672,23 @@ impl DownloadDialog {
         // Identify the build before running it: a pinned hash says what it can do, while a
         // version string only says what it claims (liumiaoqi/Arke#1).
         let (version, hash, build) = identify_downloader(&exe);
+        let subcommand = args.first().cloned().unwrap_or_default();
+        let use_json = match build {
+            Build::Known => true,
+            // Not the pinned bytes: ask the binary itself, and never refuse to run.
+            Build::Mismatch | Build::Unpinned => supports_json_progress(&exe, &subcommand),
+        };
+        if use_json {
+            args.push("--json-progress".to_owned());
+        }
+        // The log keeps every run: the queue's history is there.
+        self.note(format!("> {}", args.join(" ")), false, cx);
         self.note(
             build_line(version.as_deref(), hash.as_deref(), build),
             build == Build::Mismatch,
             cx,
         );
-        let use_json = match build {
-            Build::Known => true,
-            // Not the pinned bytes: ask the binary itself, and never refuse to run.
-            Build::Mismatch | Build::Unpinned => {
-                supports_json_progress(&exe, args.first().map_or("", String::as_str))
-            }
-        };
-        if use_json {
-            args.push("--json-progress".to_owned());
-        }
+
         let mut command = Command::new(&exe);
         command
             .args(&args)
@@ -661,6 +775,14 @@ impl DownloadDialog {
                 }
                 self.exit = code;
                 self.cancel = None;
+                // The next queued run starts after this update, not inside the task it would
+                // replace.
+                if let Some(next) = self.queue.pop_front() {
+                    let this = cx.entity();
+                    cx.defer(move |cx| {
+                        this.update(cx, |this, cx| this.run(next, cx));
+                    });
+                }
             }
             Line::Cancelled => {
                 self.status = Status::Cancelled;
@@ -672,8 +794,9 @@ impl DownloadDialog {
 
     fn cancel_or_close(&mut self, cx: &mut Context<Self>) {
         if self.status == Status::Running {
-            // Dropping the sender is what the waiter reads as "kill it".
+            // Dropping the sender is what the waiter reads as "kill it"; the queue goes too.
             self.cancel = None;
+            self.queue.clear();
             self.status = Status::Cancelled;
             cx.notify();
         } else {
@@ -686,6 +809,7 @@ impl DownloadDialog {
             return;
         }
         self.cancel = None;
+        self.queue.clear();
         self.leaving = true;
         cx.emit(DownloadEvent::Closed);
     }
@@ -712,7 +836,7 @@ impl DownloadDialog {
             track = track.child(segment(
                 div()
                     .id(mode.id())
-                    .px(theme::s_8())
+                    .px(theme::s_6())
                     .py(theme::s_2())
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -732,46 +856,60 @@ impl DownloadDialog {
         reason = "one arm per mode, read as the form it draws"
     )]
     fn render_body(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.show_options {
+            return self.render_options(window, cx);
+        }
         let this = cx.entity();
         match self.mode {
             Mode::Fetch => {
-                let force = this;
+                let force = this.clone();
+                let no_cd = this;
                 div()
                     .flex()
                     .flex_col()
                     .gap(theme::s_8())
-                    .child(labelled(
-                        t!("download.folder").into_owned(),
-                        &self.folder,
-                        window,
-                        cx,
+                    .child(pair(
+                        labelled(t!("download.url").into_owned(), &self.url, window, cx),
+                        labelled(t!("download.folder").into_owned(), &self.folder, window, cx),
                     ))
-                    .child(labelled(
-                        t!("download.url").into_owned(),
-                        &self.url,
-                        window,
-                        cx,
+                    .child(pair(
+                        labelled(t!("download.name").into_owned(), &self.name, window, cx),
+                        labelled(t!("download.mirrors").into_owned(), &self.mirrors, window, cx),
                     ))
-                    .child(labelled(
-                        t!("download.mirrors").into_owned(),
-                        &self.mirrors,
-                        window,
-                        cx,
+                    .child(pair(
+                        labelled(t!("download.sha1").into_owned(), &self.sha1, window, cx),
+                        labelled(t!("download.sha256").into_owned(), &self.sha256, window, cx),
+                    ))
+                    .child(pair(
+                        labelled(t!("download.size").into_owned(), &self.size, window, cx),
+                        div(),
                     ))
                     .child(
-                        Checkbox::new(
-                            "download-force",
-                            t!("download.force").into_owned(),
-                            self.force,
-                        )
-                        .key_stop()
-                        .text_size(theme::fs_13())
-                        .on_toggle(move |want, _, cx| {
-                            force.update(cx, |this, cx| {
-                                this.force = want;
-                                cx.notify();
-                            });
-                        }),
+                        div()
+                            .flex()
+                            .gap(theme::s_16())
+                            .child(checkbox(
+                                "download-force",
+                                t!("download.force").into_owned(),
+                                self.force,
+                                move |want, cx| {
+                                    force.update(cx, |this, cx| {
+                                        this.force = want;
+                                        cx.notify();
+                                    });
+                                },
+                            ))
+                            .child(checkbox(
+                                "download-no-cd",
+                                t!("download.no_cd").into_owned(),
+                                self.no_content_disposition,
+                                move |want, cx| {
+                                    no_cd.update(cx, |this, cx| {
+                                        this.no_content_disposition = want;
+                                        cx.notify();
+                                    });
+                                },
+                            )),
                     )
                     .into_any_element()
             }
@@ -779,34 +917,23 @@ impl DownloadDialog {
                 .flex()
                 .flex_col()
                 .gap(theme::s_8())
-                .child(labelled(
-                    t!("download.pack_file").into_owned(),
-                    &self.pack_file,
-                    window,
-                    cx,
-                ))
-                .child(labelled(
-                    t!("download.folder").into_owned(),
-                    &self.folder,
-                    window,
-                    cx,
+                .child(pair(
+                    labelled(
+                        t!("download.pack_file").into_owned(),
+                        &self.pack_file,
+                        window,
+                        cx,
+                    ),
+                    labelled(t!("download.folder").into_owned(), &self.folder, window, cx),
                 ))
                 .into_any_element(),
             Mode::Vanilla => div()
                 .flex()
                 .flex_col()
                 .gap(theme::s_8())
-                .child(labelled(
-                    t!("download.version").into_owned(),
-                    &self.version,
-                    window,
-                    cx,
-                ))
-                .child(labelled(
-                    t!("download.folder").into_owned(),
-                    &self.folder,
-                    window,
-                    cx,
+                .child(pair(
+                    labelled(t!("download.version").into_owned(), &self.version, window, cx),
+                    labelled(t!("download.folder").into_owned(), &self.folder, window, cx),
                 ))
                 .into_any_element(),
             Mode::Script => {
@@ -821,41 +948,155 @@ impl DownloadDialog {
                         window,
                         cx,
                     ))
-                    .child(
-                        Checkbox::new(
-                            "download-parallel",
-                            t!("download.parallel").into_owned(),
-                            self.parallel,
-                        )
-                        .key_stop()
-                        .text_size(theme::fs_13())
-                        .on_toggle(move |want, _, cx| {
+                    .child(checkbox(
+                        "download-parallel",
+                        t!("download.parallel").into_owned(),
+                        self.parallel,
+                        move |want, cx| {
                             parallel.update(cx, |this, cx| {
                                 this.parallel = want;
                                 cx.notify();
                             });
-                        }),
-                    )
+                        },
+                    ))
+                    .into_any_element()
+            }
+            Mode::Probe => div()
+                .flex()
+                .flex_col()
+                .gap(theme::s_8())
+                .child(labelled(
+                    t!("download.probe_urls").into_owned(),
+                    &self.probe_urls,
+                    window,
+                    cx,
+                ))
+                .child(labelled(
+                    t!("download.probe_seconds").into_owned(),
+                    &self.probe_seconds,
+                    window,
+                    cx,
+                ))
+                .into_any_element(),
+            Mode::Verify => div()
+                .flex()
+                .flex_col()
+                .gap(theme::s_8())
+                .child(labelled(
+                    t!("download.verify_paths").into_owned(),
+                    &self.verify_paths,
+                    window,
+                    cx,
+                ))
+                .child(pair(
+                    labelled(t!("download.sha1").into_owned(), &self.sha1, window, cx),
+                    labelled(t!("download.sha256").into_owned(), &self.sha256, window, cx),
+                ))
+                .into_any_element(),
+            Mode::Init => {
+                let overwrite = this;
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(theme::s_8())
+                    .child(labelled(
+                        t!("download.folder").into_owned(),
+                        &self.init_dir,
+                        window,
+                        cx,
+                    ))
+                    .child(checkbox(
+                        "download-init-force",
+                        t!("download.init_force").into_owned(),
+                        self.init_force,
+                        move |want, cx| {
+                            overwrite.update(cx, |this, cx| {
+                                this.init_force = want;
+                                cx.notify();
+                            });
+                        },
+                    ))
                     .into_any_element()
             }
         }
     }
+
+    fn render_options(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity();
+        let require = this;
+        div()
+            .flex()
+            .flex_col()
+            .gap(theme::s_8())
+            .child(pair(
+                labelled(t!("download.proxy").into_owned(), &self.proxy, window, cx),
+                labelled(t!("download.config").into_owned(), &self.config, window, cx),
+            ))
+            .child(pair(
+                labelled(t!("download.retry").into_owned(), &self.retry, window, cx),
+                labelled(t!("download.timeout").into_owned(), &self.timeout, window, cx),
+            ))
+            .child(pair(
+                labelled(
+                    t!("download.concurrency").into_owned(),
+                    &self.concurrency,
+                    window,
+                    cx,
+                ),
+                labelled(
+                    t!("download.piece_conns").into_owned(),
+                    &self.piece_conns,
+                    window,
+                    cx,
+                ),
+            ))
+            .child(pair(
+                labelled(
+                    t!("download.max_speed").into_owned(),
+                    &self.max_speed,
+                    window,
+                    cx,
+                ),
+                div(),
+            ))
+            .child(checkbox(
+                "download-require-sha1",
+                t!("download.require_sha1").into_owned(),
+                self.require_sha1,
+                move |want, cx| {
+                    require.update(cx, |this, cx| {
+                        this.require_sha1 = want;
+                        cx.notify();
+                    });
+                },
+            ))
+            .into_any_element()
+    }
 }
 
 impl Render for DownloadDialog {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the dialog's element tree reads top to bottom"
+    )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let running = self.status == Status::Running;
-        let ready = !running && self.command_args(cx).is_some();
+        let ready = self.command_args(cx).is_some();
         let status = self.status_text();
         let hint = self.hint.map_or_else(SharedString::default, Hint::text);
         let log: Vec<LogLine> = self.lines.iter().rev().take(LOG_SHOWN).rev().cloned().collect();
-        let tasks: Vec<(u32, TaskProgress)> =
-            self.tasks.iter().map(|(task, progress)| (*task, *progress)).collect();
+        let tasks: Vec<(u32, TaskProgress)> = self
+            .tasks
+            .iter()
+            .map(|(task, progress)| (*task, *progress))
+            .collect();
         let show_task = tasks.len() > 1;
         let summary: Vec<SharedString> = self.summary.as_ref().map_or_default(Summary::lines);
+        let queued = self.queue.len();
         let modes = self.render_modes(cx);
         let body = self.render_body(window, cx);
         Dialog::new("download-dialog", t!("download.title").into_owned())
+            .width(DialogWidth::Form)
             .appear(self.appear)
             .leaving(self.leaving.then(|| "download-dialog-leave".into()))
             .key_context(CONTEXT)
@@ -864,6 +1105,30 @@ impl Render for DownloadDialog {
             .on_dismiss(cx.listener(|this, _: &gpui::MouseDownEvent, _, cx| this.close(cx)))
             .child(modes)
             .child(body)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        Button::new(
+                            "download-options",
+                            t!("download.options").into_owned(),
+                        )
+                        .variant(crate::components::ButtonVariant::Subtle)
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.show_options = !this.show_options;
+                            cx.notify();
+                        })),
+                    )
+                    .when(queued > 0, |d| {
+                        d.child(
+                            div()
+                                .text_color(theme::text_muted())
+                                .child(t!("download.queued", count = queued).into_owned()),
+                        )
+                    }),
+            )
             .when(!tasks.is_empty(), |d| {
                 d.child(
                     div()
@@ -894,7 +1159,7 @@ impl Render for DownloadDialog {
                         .flex()
                         .flex_col()
                         .gap(theme::s_2())
-                        .max_h(gpui::px(180.))
+                        .max_h(gpui::px(150.))
                         .overflow_hidden()
                         .children(log.into_iter().map(|line| {
                             div()
@@ -923,26 +1188,64 @@ impl Render for DownloadDialog {
                     },
                 )
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel_or_close(cx))),
-                Button::new("download-start", t!("download.title").into_owned())
-                    .disabled(!ready)
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.start(cx))),
+                Button::new(
+                    "download-start",
+                    if running {
+                        t!("download.queue").into_owned()
+                    } else {
+                        t!("download.title").into_owned()
+                    },
+                )
+                .disabled(!ready)
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.start(cx))),
             ))
     }
 }
 
+/// A text box of the dialog, a Tab stop.
+fn input(placeholder: &str, cx: &mut Context<DownloadDialog>) -> Entity<TextInput> {
+    cx.new(|cx| TextInput::new(placeholder, cx).key_stop())
+}
+
 /// A label over its text box.
-fn labelled(
-    text: String,
-    input: &Entity<TextInput>,
-    window: &Window,
-    cx: &App,
-) -> impl IntoElement {
+fn labelled(text: String, input: &Entity<TextInput>, window: &Window, cx: &App) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
         .gap(theme::s_4())
         .child(label(text))
         .child(field(input, window, cx))
+}
+
+/// Two fields side by side, each half the row.
+fn pair(left: impl IntoElement, right: impl IntoElement) -> impl IntoElement {
+    div()
+        .flex()
+        .gap(theme::s_8())
+        .child(div().flex_1().child(left))
+        .child(div().flex_1().child(right))
+}
+
+fn checkbox(
+    id: &'static str,
+    text: String,
+    on: bool,
+    toggle: impl Fn(bool, &mut App) + 'static,
+) -> AnyElement {
+    Checkbox::new(id, text, on)
+        .key_stop()
+        .text_size(theme::fs_13())
+        .on_toggle(move |want, _, cx| toggle(want, cx))
+        .into_any_element()
+}
+
+/// A comma-separated field as its items.
+fn split_list(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// One task's bar and numbers. `show_task` names it when a run has several.
@@ -1082,6 +1385,85 @@ fn human_rate(bytes: u64) -> String {
 
 fn mmss(seconds: u64) -> String {
     format!("{:02}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// The version it reports, its SHA-256, and whether it is the pinned build.
+fn identify_downloader(exe: &Path) -> (Option<String>, Option<String>, Build) {
+    let mut command = Command::new(exe);
+    command
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let version = command
+        .output()
+        .ok()
+        .and_then(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .next()
+                .map(|line| line.trim().to_owned())
+        })
+        .filter(|line| !line.is_empty());
+    let hash = sha256_file(exe);
+    let build = match (expected_sha256(exe), hash.as_deref()) {
+        (None, _) | (_, None) => Build::Unpinned,
+        (Some(expected), Some(hash)) if expected.eq_ignore_ascii_case(hash) => Build::Known,
+        (Some(_), Some(_)) => Build::Mismatch,
+    };
+    (version, hash, build)
+}
+
+/// The pinned hash: a `mc-downloader.sha256` next to the exe wins over the constant, so a local
+/// build is adopted by writing one file rather than rebuilding Arke.
+fn expected_sha256(exe: &Path) -> Option<String> {
+    let file = exe.with_file_name("mc-downloader.sha256");
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| text.split_whitespace().next().map(str::to_owned))
+        .filter(|hash| !hash.is_empty())
+        .or_else(|| EXPECTED_SHA256.map(str::to_owned))
+}
+
+fn sha256_file(path: &Path) -> Option<String> {
+    use sha2::Digest as _;
+    use std::fmt::Write as _;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hasher = sha2::Sha256::new();
+    let mut buffer = vec![0u8; 64 * 1024];
+    loop {
+        let read = std::io::Read::read(&mut file, &mut buffer).ok()?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        write!(hex, "{byte:02x}").ok()?;
+    }
+    Some(hex)
+}
+
+/// The log's first line of a run: what runs, which bytes, and whether they were identified.
+fn build_line(version: Option<&str>, hash: Option<&str>, build: Build) -> String {
+    let version = version.unwrap_or("mc-downloader");
+    let hash = hash.map_or_else(
+        || "sha256:?".to_owned(),
+        |hash| format!("sha256:{}", &hash[..hash.len().min(8)]),
+    );
+    let state = match build {
+        Build::Known => t!("download.build_known").into_owned(),
+        Build::Mismatch => t!("download.build_mismatch").into_owned(),
+        Build::Unpinned => t!("download.build_unpinned").into_owned(),
+    };
+    format!("{version}  {hash}  ({state})")
 }
 
 /// The downloader this fork calls: `MC_DOWNLOADER_EXE`, else next to arke.exe, else on PATH.
@@ -1239,6 +1621,15 @@ mod tests {
         assert!(lines[1].contains("1.00 GB"));
         assert!(lines[2].contains("22.2"));
         assert!(lines[3].contains("12"));
-        assert!(lines[4].contains("3"));
+        assert!(lines[4].contains('3'));
+    }
+
+    #[test]
+    fn lists_split_on_commas_and_drop_blanks() {
+        assert_eq!(
+            split_list("a, b ,, c "),
+            vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]
+        );
+        assert!(split_list("  ").is_empty());
     }
 }
