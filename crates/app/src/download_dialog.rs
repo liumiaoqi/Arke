@@ -324,11 +324,17 @@ pub(crate) struct DownloadDialog {
     timeout: Entity<TextInput>,
     max_speed: Entity<TextInput>,
     config: Entity<TextInput>,
+    source_probe_threshold: Entity<TextInput>,
+    source_cooldown_secs: Entity<TextInput>,
     force: bool,
     no_content_disposition: bool,
     parallel: bool,
     init_force: bool,
     require_sha1: bool,
+    /// `--source-share off`: the old source selection, for comparison or a fallback.
+    source_share_off: bool,
+    /// `--resume off`: the script starts over instead of resuming.
+    resume_off: bool,
     /// The fields of the "Options" page are shown instead of the mode's.
     show_options: bool,
     /// Runs waiting for the current one, as their argument lists.
@@ -362,6 +368,10 @@ impl Focusable for DownloadDialog {
 }
 
 impl DownloadDialog {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one text box per field the downloader takes, in its order"
+    )]
     pub(crate) fn new(dest: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let folder = input("", cx);
         folder.update(cx, |input, cx| {
@@ -387,6 +397,8 @@ impl DownloadDialog {
         let timeout = input("30", cx);
         let max_speed = input("5M", cx);
         let config = input("", cx);
+        let source_probe_threshold = input("1", cx);
+        let source_cooldown_secs = input("2", cx);
         let inputs = [
             &folder,
             &url,
@@ -409,6 +421,8 @@ impl DownloadDialog {
             &timeout,
             &max_speed,
             &config,
+            &source_probe_threshold,
+            &source_cooldown_secs,
         ]
         .into_iter()
         .map(|input| cx.subscribe_in(input, window, Self::on_input))
@@ -437,11 +451,15 @@ impl DownloadDialog {
             timeout,
             max_speed,
             config,
+            source_probe_threshold,
+            source_cooldown_secs,
             force: false,
             no_content_disposition: false,
             parallel: false,
             init_force: false,
             require_sha1: false,
+            source_share_off: false,
+            resume_off: false,
             show_options: false,
             queue: VecDeque::new(),
             focus: cx.focus_handle(),
@@ -544,6 +562,9 @@ impl DownloadDialog {
                 if self.parallel {
                     args.push("--parallel".to_owned());
                 }
+                if self.resume_off {
+                    args.extend(["--resume".to_owned(), "off".to_owned()]);
+                }
                 args
             }
             Mode::Probe => {
@@ -604,6 +625,11 @@ impl DownloadDialog {
             ("--timeout", text(&self.timeout)),
             ("--max-speed", text(&self.max_speed)),
             ("--config", text(&self.config)),
+            (
+                "--source-probe-threshold",
+                text(&self.source_probe_threshold),
+            ),
+            ("--source-cooldown-secs", text(&self.source_cooldown_secs)),
         ] {
             if !value.is_empty() {
                 args.push(flag.to_owned());
@@ -612,6 +638,9 @@ impl DownloadDialog {
         }
         if self.require_sha1 {
             args.push("--require-sha1".to_owned());
+        }
+        if self.source_share_off {
+            args.extend(["--source-share".to_owned(), "off".to_owned()]);
         }
         args
     }
@@ -937,7 +966,8 @@ impl DownloadDialog {
                 ))
                 .into_any_element(),
             Mode::Script => {
-                let parallel = this;
+                let parallel = this.clone();
+                let resume = this;
                 div()
                     .flex()
                     .flex_col()
@@ -948,17 +978,33 @@ impl DownloadDialog {
                         window,
                         cx,
                     ))
-                    .child(checkbox(
-                        "download-parallel",
-                        t!("download.parallel").into_owned(),
-                        self.parallel,
-                        move |want, cx| {
-                            parallel.update(cx, |this, cx| {
-                                this.parallel = want;
-                                cx.notify();
-                            });
-                        },
-                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(theme::s_16())
+                            .child(checkbox(
+                                "download-parallel",
+                                t!("download.parallel").into_owned(),
+                                self.parallel,
+                                move |want, cx| {
+                                    parallel.update(cx, |this, cx| {
+                                        this.parallel = want;
+                                        cx.notify();
+                                    });
+                                },
+                            ))
+                            .child(checkbox(
+                                "download-resume-off",
+                                t!("download.resume_off").into_owned(),
+                                self.resume_off,
+                                move |want, cx| {
+                                    resume.update(cx, |this, cx| {
+                                        this.resume_off = want;
+                                        cx.notify();
+                                    });
+                                },
+                            )),
+                    )
                     .into_any_element()
             }
             Mode::Probe => div()
@@ -1023,7 +1069,8 @@ impl DownloadDialog {
 
     fn render_options(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
-        let require = this;
+        let require = this.clone();
+        let source = this;
         div()
             .flex()
             .flex_col()
@@ -1057,19 +1104,49 @@ impl DownloadDialog {
                     window,
                     cx,
                 ),
+                labelled(
+                    t!("download.source_probe_threshold").into_owned(),
+                    &self.source_probe_threshold,
+                    window,
+                    cx,
+                ),
+            ))
+            .child(pair(
+                labelled(
+                    t!("download.source_cooldown").into_owned(),
+                    &self.source_cooldown_secs,
+                    window,
+                    cx,
+                ),
                 div(),
             ))
-            .child(checkbox(
-                "download-require-sha1",
-                t!("download.require_sha1").into_owned(),
-                self.require_sha1,
-                move |want, cx| {
-                    require.update(cx, |this, cx| {
-                        this.require_sha1 = want;
-                        cx.notify();
-                    });
-                },
-            ))
+            .child(
+                div()
+                    .flex()
+                    .gap(theme::s_16())
+                    .child(checkbox(
+                        "download-require-sha1",
+                        t!("download.require_sha1").into_owned(),
+                        self.require_sha1,
+                        move |want, cx| {
+                            require.update(cx, |this, cx| {
+                                this.require_sha1 = want;
+                                cx.notify();
+                            });
+                        },
+                    ))
+                    .child(checkbox(
+                        "download-source-share-off",
+                        t!("download.source_share_off").into_owned(),
+                        self.source_share_off,
+                        move |want, cx| {
+                            source.update(cx, |this, cx| {
+                                this.source_share_off = want;
+                                cx.notify();
+                            });
+                        },
+                    )),
+            )
             .into_any_element()
     }
 }

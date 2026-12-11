@@ -607,6 +607,50 @@ download.summary_sources:
   ru: "Сбоев источников: %{count}"
   fr: "%{count} échecs de source"
   ko: "소스 실패 %{count}회"
+download.source_probe_threshold:
+  en: Source failures before cooling down
+  zh-TW: 源熔斷前允許的失敗次數
+  zh-CN: 源熔断前允许的失败次数
+  de: Fehlschläge einer Quelle bis zur Abkühlung
+  es: Fallos de una fuente antes de enfriarla
+  pt-BR: Falhas de uma fonte antes do resfriamento
+  ja: ソースを冷却するまでの失敗回数
+  ru: "Сбоев источника до охлаждения"
+  fr: "Échecs d'une source avant refroidissement"
+  ko: "소스 냉각 전 실패 횟수"
+download.source_cooldown:
+  en: Source cooldown (seconds)
+  zh-TW: 源冷卻時間（秒）
+  zh-CN: 源冷却时间（秒）
+  de: Abkühlzeit der Quelle (Sekunden)
+  es: Enfriamiento de la fuente (segundos)
+  pt-BR: Resfriamento da fonte (segundos)
+  ja: ソース冷却時間（秒）
+  ru: "Охлаждение источника (секунд)"
+  fr: "Refroidissement de la source (secondes)"
+  ko: "소스 냉각(초)"
+download.source_share_off:
+  en: Use the old source selection
+  zh-TW: 使用舊的選源方式
+  zh-CN: 使用旧的选源方式
+  de: Die alte Quellenauswahl verwenden
+  es: Usar la selección de fuentes antigua
+  pt-BR: Usar a seleção de fontes antiga
+  ja: 以前のソース選択を使う
+  ru: "Старый выбор источников"
+  fr: "Utiliser l'ancienne sélection de sources"
+  ko: "이전 소스 선택 사용"
+download.resume_off:
+  en: Start the script over (no resume)
+  zh-TW: 腳本從頭開始（不續跑）
+  zh-CN: 脚本从头开始（不续跑）
+  de: Das Skript neu beginnen (kein Fortsetzen)
+  es: Empezar el script de nuevo (sin reanudar)
+  pt-BR: Começar o script de novo (sem retomar)
+  ja: スクリプトを最初から実行（再開しない）
+  ru: "Начать скрипт заново (без продолжения)"
+  fr: "Reprendre le script à zéro (sans reprise)"
+  ko: "스크립트를 처음부터 (이어받기 안 함)"
 download.mode_pack:
   en: Modpack
   zh-TW: 整合包
