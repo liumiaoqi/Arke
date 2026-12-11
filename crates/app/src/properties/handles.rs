@@ -3,23 +3,37 @@
 //!
 //! `HANDLE_EXE` names the program, else `SYSINTERNALS_DIR\handle64.exe`, else it is looked up on
 //! `PATH`. Handle needs administrator rights to see other users' processes; what it cannot open
-//! it skips.
+//! it skips. It can also stall on some handles, so a run is given up after [`TIMEOUT`].
+//!
+//! The search argument matches any handle whose name contains it, so the path is the one the
+//! caller shows, not a pattern.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// No console window for the console program we start.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Handle can wait on a handle of another process; past this it is killed.
+const TIMEOUT: Duration = Duration::from_secs(10);
+/// How often the waiter looks at the child.
+const POLL: Duration = Duration::from_millis(50);
 
 /// What the card shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum HandlesState {
     #[default]
     Idle,
-    /// AccessChk/Handle is running.
+    /// Handle is running.
     Loading,
-    Ready(Vec<HandleEntry>),
+    Ready {
+        entries: Vec<HandleEntry>,
+        /// How long the tool took, shown with the entries.
+        ms: u128,
+    },
+    /// It was still running after [`TIMEOUT`], and was killed.
+    TimedOut,
     /// Handle is not installed, or it failed.
     Unavailable,
 }
@@ -32,27 +46,27 @@ pub(crate) struct HandleEntry {
     pub(crate) kind: String,
 }
 
+/// What running Handle gave.
+enum Run {
+    Out(String),
+    TimedOut,
+    Failed,
+}
+
 /// Reads the handles on `path`, off the UI thread.
 pub(crate) fn read(path: &Path) -> HandlesState {
     let Some(exe) = handle_exe() else {
         return HandlesState::Unavailable;
     };
-    let mut command = Command::new(&exe);
-    command
-        .args(["-accepteula", "-nobanner"])
-        .arg(path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        command.creation_flags(CREATE_NO_WINDOW);
+    let started = Instant::now();
+    match run(&exe, path) {
+        Run::Out(text) => HandlesState::Ready {
+            entries: parse(&text),
+            ms: started.elapsed().as_millis(),
+        },
+        Run::TimedOut => HandlesState::TimedOut,
+        Run::Failed => HandlesState::Unavailable,
     }
-    let Ok(out) = command.output() else {
-        return HandlesState::Unavailable;
-    };
-    HandlesState::Ready(parse(&String::from_utf8_lossy(&out.stdout)))
 }
 
 /// `HANDLE_EXE`, else Handle in `SYSINTERNALS_DIR`, else the first one on `PATH`.
@@ -78,6 +92,52 @@ fn handle_exe() -> Option<PathBuf> {
     std::env::split_paths(&path)
         .flat_map(|dir| NAMES.map(|name| dir.join(name)))
         .find(|candidate| candidate.is_file())
+}
+
+/// Runs Handle, reading its stdout on a thread of its own so a full pipe can't deadlock it, and
+/// killing it after [`TIMEOUT`].
+fn run(exe: &Path, path: &Path) -> Run {
+    let mut command = Command::new(exe);
+    command
+        .args(["-accepteula", "-nobanner"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let Ok(mut child) = command.spawn() else {
+        return Run::Failed;
+    };
+    let Some(stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        return Run::Failed;
+    };
+    let (tx, rx) = flume::bounded(1);
+    crate::platform::spawn_thread("handle-output", move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut std::io::BufReader::new(stdout), &mut text);
+        let _ = tx.send(text);
+    });
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(POLL),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Run::TimedOut;
+            }
+        }
+    }
+    match rx.recv_timeout(Duration::from_secs(1)) {
+        Ok(text) => Run::Out(text),
+        Err(_) => Run::Failed,
+    }
 }
 
 /// Handle's lines: `pwsh.exe  pid: 37808  type: File  784: C:\...`. The path is left out: it is
@@ -148,7 +208,7 @@ notepad.exe        pid: 1234   type: File           2A4: C:\\Users\\me\\a.txt
         let held = std::fs::File::open(&file).expect("open");
         let state = read(&file);
         drop(held);
-        let HandlesState::Ready(entries) = state else {
+        let HandlesState::Ready { entries, .. } = state else {
             panic!("handle did not answer: {state:?}");
         };
         assert!(

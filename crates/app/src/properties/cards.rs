@@ -728,7 +728,7 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
     }
 
-    /// The Open handles card: which processes hold the item, reading, or none.
+    /// The Open handles card: which processes hold the item, reading, timed out, or none.
     pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
         let (rows, title) = match &self.handles {
             HandlesState::Loading => (
@@ -738,14 +738,21 @@ impl Properties {
                 )],
                 t!("props.open_handles").into_owned(),
             ),
-            HandlesState::Ready(entries) if entries.is_empty() => (
+            HandlesState::TimedOut => (
+                vec![none_row(
+                    "props-handles-timeout",
+                    t!("props.timed_out").into_owned().into(),
+                )],
+                t!("props.open_handles").into_owned(),
+            ),
+            HandlesState::Ready { entries, .. } if entries.is_empty() => (
                 vec![none_row(
                     "props-handles-none",
                     t!("props.none").into_owned().into(),
                 )],
                 t!("props.open_handles").into_owned(),
             ),
-            HandlesState::Ready(entries) => (
+            HandlesState::Ready { entries, ms } => (
                 entries
                     .iter()
                     .take(MAX_HANDLES)
@@ -761,7 +768,7 @@ impl Properties {
                         )
                     })
                     .collect(),
-                format!("{} ({})", t!("props.open_handles"), entries.len()),
+                format!("{} ({} · {ms} ms)", t!("props.open_handles"), entries.len()),
             ),
             HandlesState::Idle | HandlesState::Unavailable => return None,
         };

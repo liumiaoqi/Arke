@@ -2951,6 +2951,17 @@ props.reading:
   ru: "Чтение…"
   fr: "Lecture…"
   ko: "읽는 중…"
+props.timed_out:
+  en: Took too long, gave up
+  zh-TW: 太久了，已放棄
+  zh-CN: 太久了，已放弃
+  de: Zu lange gedauert, aufgegeben
+  es: Tardó demasiado, se canceló
+  pt-BR: Demorou demais, desistiu
+  ja: 時間がかかりすぎたため中止しました
+  ru: "Слишком долго, отменено"
+  fr: "Trop long, abandonné"
+  ko: "너무 오래 걸려 중단했습니다"
 props.verified:
   en: Verified
   zh-TW: 驗證結果
