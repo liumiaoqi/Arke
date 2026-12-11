@@ -46,18 +46,23 @@ pub(crate) fn read(path: &Path) -> AclState {
     let Some(exe) = accesschk_exe() else {
         return AclState::Unavailable;
     };
-    let Some(acl) = run(&exe, &["-accepteula", "-q", "-nobanner", "-d", "-l"], None, path) else {
+    // `-d` lists only the directory itself; with a file it matches nothing.
+    let scope: &[&str] = if path.is_dir() {
+        &["-accepteula", "-q", "-nobanner", "-d", "-l"]
+    } else {
+        &["-accepteula", "-q", "-nobanner", "-l"]
+    };
+    let Some(acl) = run(&exe, scope, None, path) else {
         return AclState::Unavailable;
     };
     let mut info = parse_acl(&acl);
     if let Some(user) = std::env::var("USERNAME").ok().filter(|user| !user.is_empty()) {
-        info.mine = run(
-            &exe,
-            &["-accepteula", "-q", "-nobanner", "-d"],
-            Some(&user),
-            path,
-        )
-        .and_then(|text| parse_access(&text));
+        let scope: &[&str] = if path.is_dir() {
+            &["-accepteula", "-q", "-nobanner", "-d"]
+        } else {
+            &["-accepteula", "-q", "-nobanner"]
+        };
+        info.mine = run(&exe, scope, Some(&user), path).and_then(|text| parse_access(&text));
     }
     AclState::Ready(info)
 }
@@ -69,6 +74,16 @@ fn accesschk_exe() -> Option<PathBuf> {
         let path = PathBuf::from(path);
         if path.is_file() {
             return Some(path);
+        }
+    }
+    if let Some(dir) = std::env::var_os("SYSINTERNALS_DIR") {
+        let dir = PathBuf::from(dir);
+        if let Some(found) = NAMES
+            .iter()
+            .map(|name| dir.join(name))
+            .find(|candidate| candidate.is_file())
+        {
+            return Some(found);
         }
     }
     let path = std::env::var_os("PATH")?;
