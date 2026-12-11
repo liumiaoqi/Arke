@@ -426,7 +426,7 @@ impl Render for Properties {
             let mut right: Vec<(AnyElement, f32)> = Vec::new();
             right.extend(time);
             right.extend(self.acl_card());
-            right.extend(self.handles_card(cx));
+            right.extend(self.handles_card());
             right.extend(self.streams_card());
             left.extend(self.signature_card());
             for (card, to_left) in [(space, space_left), (security, security_left)] {

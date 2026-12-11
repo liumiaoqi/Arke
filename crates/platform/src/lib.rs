@@ -39,6 +39,20 @@ pub fn spawn_thread(name: &str, f: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// Programs that have `path` open, from the system's Restart Manager (empty where there is
+/// none). Reads only; a folder can take a moment, so call it from a background thread.
+pub fn holders(path: &std::path::Path) -> Vec<types::Holder> {
+    #[cfg(windows)]
+    {
+        windows::inuse::holders(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Vec::new()
+    }
+}
+
 /// A drive or a device came or went (Windows: `windows::devnotify`); sent to the UI thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DriveEvent {

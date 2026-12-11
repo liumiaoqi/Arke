@@ -16,7 +16,7 @@ use super::streams::StreamsState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
-use crate::components::{Button, CheckState, Checkbox};
+use crate::components::{CheckState, Checkbox};
 use crate::keynav::KeyStop as _;
 use crate::shell::{ATTR_HIDDEN, ATTR_READONLY};
 use crate::theme;
@@ -728,8 +728,8 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
     }
 
-    /// The Open handles card: which processes hold the item, reading, timed out, or none.
-    pub(super) fn handles_card(&self, cx: &mut Context<Self>) -> Option<(AnyElement, f32)> {
+    /// The Open handles card: which programs have the item open (the Restart Manager).
+    pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
         let (rows, title) = match &self.handles {
             HandlesState::Loading => (
                 vec![none_row(
@@ -738,75 +738,29 @@ impl Properties {
                 )],
                 t!("props.open_handles").into_owned(),
             ),
-            HandlesState::Ready {
-                entries,
-                ms,
-                partial,
-            } => {
-                let mut rows: Vec<CardRow> = Vec::new();
-                if *partial {
-                    rows.push(none_row(
-                        "props-handles-timeout",
-                        t!("props.timed_out").into_owned().into(),
-                    ));
-                    // The same query by hand, with no timeout, and a way to take it: the
-                    // fallback is not something the user should have to spell out.
-                    if let Some(command) = self
-                        .targets
-                        .first()
-                        .and_then(|(path, _)| super::handles::fallback_command(path))
-                    {
-                        let copy = command.clone();
-                        rows.push(field(
-                            t!("props.fallback").into_owned(),
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(theme::s_8())
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_size(theme::fs_12())
-                                        .child(command),
-                                )
-                                .child(
-                                    Button::new("props-handles-copy", t!("props.hash_copy"))
-                                        .on_click(cx.listener(
-                                            move |this, _: &ClickEvent, _, _| {
-                                                this.copy_text(copy.clone());
-                                            },
-                                        )),
-                                )
-                                .into_any_element(),
-                            ROW_H,
-                        ));
-                    }
-                }
-                if entries.is_empty() && !*partial {
-                    rows.push(none_row(
-                        "props-handles-none",
-                        t!("props.none").into_owned().into(),
-                    ));
-                }
-                rows.extend(entries.iter().take(MAX_HANDLES).enumerate().map(
-                    |(ix, entry)| {
+            HandlesState::Ready(entries) if entries.is_empty() => (
+                vec![none_row(
+                    "props-handles-none",
+                    t!("props.none").into_owned().into(),
+                )],
+                t!("props.open_handles").into_owned(),
+            ),
+            HandlesState::Ready(entries) => (
+                entries
+                    .iter()
+                    .take(MAX_HANDLES)
+                    .enumerate()
+                    .map(|(ix, holder)| {
                         field(
-                            entry.process.clone(),
-                            text_value_at(
-                                ("props-handle", ix),
-                                format!("pid {}  {}", entry.pid, entry.kind),
-                            ),
+                            holder.app.clone(),
+                            text_value_at(("props-handle", ix), format!("pid {}", holder.pid)),
                             ROW_H,
                         )
-                    },
-                ));
-                (
-                    rows,
-                    format!("{} ({} · {ms} ms)", t!("props.open_handles"), entries.len()),
-                )
-            }
-            HandlesState::Idle | HandlesState::Unavailable => return None,
+                    })
+                    .collect(),
+                format!("{} ({})", t!("props.open_handles"), entries.len()),
+            ),
+            HandlesState::Idle => return None,
         };
         Some(card(Icon::Settings, title, rows))
     }

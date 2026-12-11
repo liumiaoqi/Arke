@@ -66,7 +66,8 @@ pub(crate) use unported::SharedTexture;
 #[cfg(all(windows, test))]
 pub(crate) use ::windows::Win32::System::Com::IDataObject as DropData;
 
-pub(crate) use arke_platform::{DriveEvent, spawn_thread};
+pub(crate) use arke_platform::types::Holder;
+pub(crate) use arke_platform::{DriveEvent, holders, spawn_thread};
 
 /// What a drop of files dragged in from another program does to them, which its cursor shows
 /// ([`sys::show_drop_effect`]).
