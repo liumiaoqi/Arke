@@ -10,6 +10,7 @@ use gpui::{
 use rust_i18n::t;
 
 use super::acl::AclState;
+use super::sigcheck::SignatureState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -661,6 +662,47 @@ impl Properties {
             t!("props.permissions").into_owned(),
             rows,
         ))
+    }
+
+    /// The Signature card: what Sigcheck said, for one file. Nothing until it answers.
+    pub(super) fn signature_card(&self) -> Option<(AnyElement, f32)> {
+        let SignatureState::Ready(signature) = &self.signature else {
+            return None;
+        };
+        let verified = if signature.verified.eq_ignore_ascii_case("signed") {
+            t!("props.signed").into_owned()
+        } else if signature.verified.eq_ignore_ascii_case("unsigned") {
+            t!("props.unsigned").into_owned()
+        } else {
+            signature.verified.clone()
+        };
+        let mut rows = vec![field(
+            t!("props.verified").into_owned(),
+            text_value("props-signature-verified", verified),
+            ROW_H,
+        )];
+        for (id, label, value) in [
+            (
+                "props-signature-publisher",
+                t!("props.publisher").into_owned(),
+                &signature.publisher,
+            ),
+            (
+                "props-signature-company",
+                t!("props.company").into_owned(),
+                &signature.company,
+            ),
+            (
+                "props-signature-version",
+                t!("props.file_version").into_owned(),
+                &signature.version,
+            ),
+        ] {
+            if let Some(value) = value {
+                rows.push(field(label, text_value(id, value.clone()), ROW_H));
+            }
+        }
+        Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
     }
 
     #[expect(

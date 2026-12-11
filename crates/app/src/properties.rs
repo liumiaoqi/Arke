@@ -41,12 +41,14 @@ mod count;
 mod facts;
 mod hash;
 mod read;
+mod sigcheck;
 mod view;
 mod window;
 
 use acl::AclState;
 use count::{Fast, coalesce, count_space, service_profiles, table_reader};
 use read::read_items;
+use sigcheck::SignatureState;
 
 pub(crate) use read::on_disk_of;
 pub(crate) use window::open;
@@ -176,6 +178,7 @@ enum Msg {
     Native(Result<(), String>),
     Hash(HashState),
     Acl(AclState),
+    Signature(SignatureState),
     Unblocked(Result<(), String>),
     /// Reading this drive's file table took this long (ms): remembered for the next count.
     TableTime(String, crate::settings::TableTime),
@@ -204,6 +207,8 @@ pub(crate) struct Properties {
     hash_cancel: Arc<AtomicBool>,
     /// The Permissions card: AccessChk's read of the ACL, for one item.
     acl: AclState,
+    /// The Signature card: Sigcheck's read of one file.
+    signature: SignatureState,
     /// The checksum row's control (Calculate, Cancel, Copy): one handle, so the keyboard stays
     /// on the row as they replace each other (#795).
     hash_focus: FocusHandle,
@@ -344,6 +349,7 @@ impl Properties {
             hash: HashState::Idle,
             hash_cancel: Arc::new(AtomicBool::new(false)),
             acl: AclState::default(),
+            signature: SignatureState::default(),
             hash_focus: cx.focus_handle(),
             recursive: false,
             tx,
@@ -389,11 +395,18 @@ impl Properties {
         let tx = self.tx.clone();
         let cancel = Arc::clone(&self.cancel);
         // One item only: an ACL of several items would need a meaning for "the" owner.
-        if let [(path, _)] = self.targets.as_slice() {
-            let (path, tx) = (path.clone(), tx.clone());
+        if let [(path, is_folder)] = self.targets.as_slice() {
+            let (acl_path, acl_tx) = (path.clone(), tx.clone());
             spawn_thread("properties-acl", move || {
-                let _ = tx.send(Msg::Acl(acl::read(&path)));
+                let _ = acl_tx.send(Msg::Acl(acl::read(&acl_path)));
             });
+            // Sigcheck reads a file, not a folder.
+            if !*is_folder {
+                let (sig_path, sig_tx) = (path.clone(), tx.clone());
+                spawn_thread("properties-signature", move || {
+                    let _ = sig_tx.send(Msg::Signature(sigcheck::read(&sig_path)));
+                });
+            }
         }
         // The count needs the rows, the details and the cluster size, nothing else: it starts the
         // moment `read_items` has them, on its own thread, not after the picture, the program and
@@ -499,6 +512,7 @@ impl Properties {
                 }
             }
             Msg::Acl(state) => self.acl = state,
+            Msg::Signature(state) => self.signature = state,
             Msg::Unblocked(result) => match result {
                 Ok(()) => {
                     self.unblock_error = None;

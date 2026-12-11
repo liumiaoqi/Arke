@@ -2896,6 +2896,83 @@ props.permissions:
   ru: "Разрешения"
   fr: "Autorisations"
   ko: "사용 권한"
+props.signature:
+  en: Signature
+  zh-TW: 簽章
+  zh-CN: 签名
+  de: Signatur
+  es: Firma
+  pt-BR: Assinatura
+  ja: 署名
+  ru: "Подпись"
+  fr: "Signature"
+  ko: "서명"
+props.verified:
+  en: Verified
+  zh-TW: 驗證結果
+  zh-CN: 验证结果
+  de: Geprüft
+  es: Verificado
+  pt-BR: Verificado
+  ja: 検証
+  ru: "Проверено"
+  fr: "Vérifié"
+  ko: "검증"
+props.signed:
+  en: Signed
+  zh-TW: 已簽署
+  zh-CN: 已签名
+  de: Signiert
+  es: Firmado
+  pt-BR: Assinado
+  ja: 署名済み
+  ru: "Подписано"
+  fr: "Signé"
+  ko: "서명됨"
+props.unsigned:
+  en: Unsigned
+  zh-TW: 未簽署
+  zh-CN: 未签名
+  de: Nicht signiert
+  es: Sin firmar
+  pt-BR: Não assinado
+  ja: 未署名
+  ru: "Не подписано"
+  fr: "Non signé"
+  ko: "서명 안 됨"
+props.publisher:
+  en: Publisher
+  zh-TW: 發行者
+  zh-CN: 发布者
+  de: Herausgeber
+  es: Editor
+  pt-BR: Publicador
+  ja: 発行元
+  ru: "Издатель"
+  fr: "Éditeur"
+  ko: "게시자"
+props.company:
+  en: Company
+  zh-TW: 公司
+  zh-CN: 公司
+  de: Firma
+  es: Compañía
+  pt-BR: Empresa
+  ja: 会社
+  ru: "Компания"
+  fr: "Société"
+  ko: "회사"
+props.file_version:
+  en: File version
+  zh-TW: 檔案版本
+  zh-CN: 文件版本
+  de: Dateiversion
+  es: Versión del archivo
+  pt-BR: Versão do arquivo
+  ja: ファイルバージョン
+  ru: "Версия файла"
+  fr: "Version du fichier"
+  ko: "파일 버전"
 props.owner:
   en: Owner
   zh-TW: 擁有者
