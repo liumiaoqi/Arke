@@ -2962,6 +2962,17 @@ props.timed_out:
   ru: "Слишком долго, отменено"
   fr: "Trop long, abandonné"
   ko: "너무 오래 걸려 중단했습니다"
+props.fallback:
+  en: Fallback
+  zh-TW: 退路
+  zh-CN: 退路
+  de: Ersatzweg
+  es: Alternativa
+  pt-BR: Alternativa
+  ja: 代替手段
+  ru: "Запасной вариант"
+  fr: "Solution de repli"
+  ko: "대체 방법"
 props.verified:
   en: Verified
   zh-TW: 驗證結果

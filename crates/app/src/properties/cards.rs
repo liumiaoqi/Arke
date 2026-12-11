@@ -16,7 +16,7 @@ use super::streams::StreamsState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
-use crate::components::{CheckState, Checkbox};
+use crate::components::{Button, CheckState, Checkbox};
 use crate::keynav::KeyStop as _;
 use crate::shell::{ATTR_HIDDEN, ATTR_READONLY};
 use crate::theme;
@@ -729,7 +729,7 @@ impl Properties {
     }
 
     /// The Open handles card: which processes hold the item, reading, timed out, or none.
-    pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
+    pub(super) fn handles_card(&self, cx: &mut Context<Self>) -> Option<(AnyElement, f32)> {
         let (rows, title) = match &self.handles {
             HandlesState::Loading => (
                 vec![none_row(
@@ -749,6 +749,39 @@ impl Properties {
                         "props-handles-timeout",
                         t!("props.timed_out").into_owned().into(),
                     ));
+                    // The same query by hand, with no timeout, and a way to take it: the
+                    // fallback is not something the user should have to spell out.
+                    if let Some(command) = self
+                        .targets
+                        .first()
+                        .and_then(|(path, _)| super::handles::fallback_command(path))
+                    {
+                        let copy = command.clone();
+                        rows.push(field(
+                            t!("props.fallback").into_owned(),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(theme::s_8())
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .text_size(theme::fs_12())
+                                        .child(command),
+                                )
+                                .child(
+                                    Button::new("props-handles-copy", t!("props.hash_copy"))
+                                        .on_click(cx.listener(
+                                            move |this, _: &ClickEvent, _, _| {
+                                                this.copy_text(copy.clone());
+                                            },
+                                        )),
+                                )
+                                .into_any_element(),
+                            ROW_H,
+                        ));
+                    }
                 }
                 if entries.is_empty() && !*partial {
                     rows.push(none_row(

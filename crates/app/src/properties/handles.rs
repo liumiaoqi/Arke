@@ -69,6 +69,17 @@ pub(crate) fn read(path: &Path) -> HandlesState {
     }
 }
 
+/// The command that runs the same query by hand, for when the tool stalls. `None` when the tool
+/// is not found (the card is not drawn then anyway).
+pub(crate) fn fallback_command(path: &Path) -> Option<String> {
+    let exe = handle_exe()?;
+    Some(format!(
+        "\"{}\" -accepteula -nobanner -l \"{}\"",
+        exe.display(),
+        path.display()
+    ))
+}
+
 /// `HANDLE_EXE`, else Handle in `SYSINTERNALS_DIR`, else the first one on `PATH`.
 fn handle_exe() -> Option<PathBuf> {
     const NAMES: [&str; 2] = ["handle64.exe", "handle.exe"];
