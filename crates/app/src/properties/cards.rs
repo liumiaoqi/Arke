@@ -738,26 +738,26 @@ impl Properties {
                 )],
                 t!("props.open_handles").into_owned(),
             ),
-            HandlesState::TimedOut => (
-                vec![none_row(
-                    "props-handles-timeout",
-                    t!("props.timed_out").into_owned().into(),
-                )],
-                t!("props.open_handles").into_owned(),
-            ),
-            HandlesState::Ready { entries, .. } if entries.is_empty() => (
-                vec![none_row(
-                    "props-handles-none",
-                    t!("props.none").into_owned().into(),
-                )],
-                t!("props.open_handles").into_owned(),
-            ),
-            HandlesState::Ready { entries, ms } => (
-                entries
-                    .iter()
-                    .take(MAX_HANDLES)
-                    .enumerate()
-                    .map(|(ix, entry)| {
+            HandlesState::Ready {
+                entries,
+                ms,
+                partial,
+            } => {
+                let mut rows: Vec<CardRow> = Vec::new();
+                if *partial {
+                    rows.push(none_row(
+                        "props-handles-timeout",
+                        t!("props.timed_out").into_owned().into(),
+                    ));
+                }
+                if entries.is_empty() && !*partial {
+                    rows.push(none_row(
+                        "props-handles-none",
+                        t!("props.none").into_owned().into(),
+                    ));
+                }
+                rows.extend(entries.iter().take(MAX_HANDLES).enumerate().map(
+                    |(ix, entry)| {
                         field(
                             entry.process.clone(),
                             text_value_at(
@@ -766,10 +766,13 @@ impl Properties {
                             ),
                             ROW_H,
                         )
-                    })
-                    .collect(),
-                format!("{} ({} · {ms} ms)", t!("props.open_handles"), entries.len()),
-            ),
+                    },
+                ));
+                (
+                    rows,
+                    format!("{} ({} · {ms} ms)", t!("props.open_handles"), entries.len()),
+                )
+            }
             HandlesState::Idle | HandlesState::Unavailable => return None,
         };
         Some(card(Icon::Settings, title, rows))

@@ -31,9 +31,9 @@ pub(crate) enum HandlesState {
         entries: Vec<HandleEntry>,
         /// How long the tool took, shown with the entries.
         ms: u128,
+        /// Killed at [`TIMEOUT`]: the entries are what it printed so far.
+        partial: bool,
     },
-    /// It was still running after [`TIMEOUT`], and was killed.
-    TimedOut,
     /// Handle is not installed, or it failed.
     Unavailable,
 }
@@ -48,8 +48,8 @@ pub(crate) struct HandleEntry {
 
 /// What running Handle gave.
 enum Run {
-    Out(String),
-    TimedOut,
+    /// What it printed; `timed_out` when it was killed before finishing.
+    Done { text: String, timed_out: bool },
     Failed,
 }
 
@@ -60,11 +60,11 @@ pub(crate) fn read(path: &Path) -> HandlesState {
     };
     let started = Instant::now();
     match run(&exe, path) {
-        Run::Out(text) => HandlesState::Ready {
+        Run::Done { text, timed_out } => HandlesState::Ready {
             entries: parse(&text),
             ms: started.elapsed().as_millis(),
+            partial: timed_out,
         },
-        Run::TimedOut => HandlesState::TimedOut,
         Run::Failed => HandlesState::Unavailable,
     }
 }
@@ -94,8 +94,9 @@ fn handle_exe() -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// Runs Handle, reading its stdout on a thread of its own so a full pipe can't deadlock it, and
-/// killing it after [`TIMEOUT`].
+/// Runs Handle, reading its stdout line by line on a thread of its own (so a full pipe can't
+/// deadlock it), and kills it after [`TIMEOUT`]. What it printed until then is kept: a handle it
+/// stalls on doesn't throw away the entries before it.
 fn run(exe: &Path, path: &Path) -> Run {
     let mut command = Command::new(exe);
     command
@@ -116,28 +117,45 @@ fn run(exe: &Path, path: &Path) -> Run {
         let _ = child.kill();
         return Run::Failed;
     };
-    let (tx, rx) = flume::bounded(1);
+    let (tx, rx) = flume::unbounded::<String>();
     crate::platform::spawn_thread("handle-output", move || {
-        let mut text = String::new();
-        let _ = std::io::Read::read_to_string(&mut std::io::BufReader::new(stdout), &mut text);
-        let _ = tx.send(text);
+        use std::io::BufRead as _;
+        let mut reader = std::io::BufReader::new(stdout);
+        let mut buffer = Vec::new();
+        loop {
+            buffer.clear();
+            match reader.read_until(b'\n', &mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            if tx.send(String::from_utf8_lossy(&buffer).into_owned()).is_err() {
+                break;
+            }
+        }
     });
     let deadline = Instant::now() + TIMEOUT;
+    let mut text = String::new();
+    let mut timed_out = false;
     loop {
+        while let Ok(line) = rx.try_recv() {
+            text.push_str(&line);
+        }
         match child.try_wait() {
             Ok(Some(_)) => break,
             Ok(None) if Instant::now() < deadline => std::thread::sleep(POLL),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Run::TimedOut;
+                timed_out = true;
+                break;
             }
         }
     }
-    match rx.recv_timeout(Duration::from_secs(1)) {
-        Ok(text) => Run::Out(text),
-        Err(_) => Run::Failed,
+    // The reader may still have the last lines: take them until it ends.
+    while let Ok(line) = rx.recv_timeout(Duration::from_millis(200)) {
+        text.push_str(&line);
     }
+    Run::Done { text, timed_out }
 }
 
 /// Handle's lines: `pwsh.exe  pid: 37808  type: File  784: C:\...`. The path is left out: it is
