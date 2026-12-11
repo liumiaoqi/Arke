@@ -9,6 +9,7 @@ use gpui::{
 };
 use rust_i18n::t;
 
+use super::acl::AclState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -27,6 +28,8 @@ struct CardRow {
 }
 
 const ROW_H: f32 = 42.;
+/// ACEs the Permissions card lists before it only counts the rest.
+const MAX_ACES: usize = 8;
 
 /// The row layout of every card: label on the left, the value (and what goes with it) after it.
 fn field(label: String, value: AnyElement, height: f32) -> CardRow {
@@ -78,6 +81,19 @@ fn text_value(id: &'static str, text: impl Into<SharedString>) -> AnyElement {
     div()
         .id(id)
         .debug_selector(move || id.to_owned())
+        .a11y_row_text(text.clone())
+        .min_w_0()
+        .text_size(theme::fs_13())
+        .text_color(theme::text())
+        .child(text)
+        .into_any_element()
+}
+
+/// [`text_value`] for a row built in a loop: its id is a name and an index.
+fn text_value_at(id: (&'static str, usize), text: impl Into<SharedString>) -> AnyElement {
+    let text: SharedString = text.into();
+    div()
+        .id(id)
         .a11y_row_text(text.clone())
         .min_w_0()
         .text_size(theme::fs_13())
@@ -590,6 +606,61 @@ impl Properties {
         }
         rows.extend(self.checksum_row(cx));
         card(Icon::Settings, t!("props.attributes").into_owned(), rows)
+    }
+
+    /// The Permissions card: AccessChk's read of the owner, the current user's access and the
+    /// ACEs. Nothing until the background read answers.
+    pub(super) fn acl_card(&self) -> Option<(AnyElement, f32)> {
+        let AclState::Ready(info) = &self.acl else {
+            return None;
+        };
+        let mut rows = Vec::new();
+        if let Some(owner) = &info.owner {
+            rows.push(field(
+                t!("props.owner").into_owned(),
+                text_value("props-acl-owner", owner.clone()),
+                ROW_H,
+            ));
+        }
+        if let Some(mine) = &info.mine {
+            rows.push(field(
+                t!("props.my_access").into_owned(),
+                text_value("props-acl-mine", mine.clone()),
+                ROW_H,
+            ));
+        }
+        for (ix, ace) in info.entries.iter().take(MAX_ACES).enumerate() {
+            let label = if ace.deny {
+                t!("props.deny").into_owned()
+            } else {
+                t!("props.allow").into_owned()
+            };
+            let mut value = format!("{}  {}", ace.trustee, ace.rights);
+            if ace.inherited {
+                value.push_str("  ");
+                value.push_str(&t!("props.inherited"));
+            }
+            rows.push(field(
+                label,
+                text_value_at(("props-acl-ace", ix), value),
+                ROW_H,
+            ));
+        }
+        if info.entries.len() > MAX_ACES {
+            rows.push(field(
+                String::new(),
+                text_value("props-acl-more", format!("+{}", info.entries.len() - MAX_ACES)),
+                ROW_H,
+            ));
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        Some(card(
+            Icon::Settings,
+            t!("props.permissions").into_owned(),
+            rows,
+        ))
     }
 
     #[expect(

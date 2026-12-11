@@ -425,6 +425,7 @@ impl Render for Properties {
             let mut left: Vec<(AnyElement, f32)> = vec![general];
             let mut right: Vec<(AnyElement, f32)> = Vec::new();
             right.extend(time);
+            right.extend(self.acl_card());
             for (card, to_left) in [(space, space_left), (security, security_left)] {
                 if to_left {
                     left.extend(card);

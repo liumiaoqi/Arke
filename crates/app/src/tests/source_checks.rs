@@ -365,6 +365,7 @@ const STAYS_LOCAL: &[&str] = &[
     "properties/cards.rs security_card",
     "properties/cards.rs space_card",
     "properties/cards.rs space_card_counting",
+    "properties/cards.rs acl_card",
     // Navigation rows at the sidebar's foot (Home, Settings): a sidebar row's look, with the
     // current place's selection.
     "workspace/home_page.rs render_home_button",

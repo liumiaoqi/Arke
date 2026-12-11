@@ -34,6 +34,7 @@ use crate::shell::{FileDetails, FileOp, Place};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 
+mod acl;
 mod cards;
 mod commands;
 mod count;
@@ -43,6 +44,7 @@ mod read;
 mod view;
 mod window;
 
+use acl::AclState;
 use count::{Fast, coalesce, count_space, service_profiles, table_reader};
 use read::read_items;
 
@@ -173,6 +175,7 @@ enum Msg {
     App(Result<Option<String>, String>),
     Native(Result<(), String>),
     Hash(HashState),
+    Acl(AclState),
     Unblocked(Result<(), String>),
     /// Reading this drive's file table took this long (ms): remembered for the next count.
     TableTime(String, crate::settings::TableTime),
@@ -199,6 +202,8 @@ pub(crate) struct Properties {
     cancel: Arc<AtomicBool>,
     hash: HashState,
     hash_cancel: Arc<AtomicBool>,
+    /// The Permissions card: AccessChk's read of the ACL, for one item.
+    acl: AclState,
     /// The checksum row's control (Calculate, Cancel, Copy): one handle, so the keyboard stays
     /// on the row as they replace each other (#795).
     hash_focus: FocusHandle,
@@ -338,6 +343,7 @@ impl Properties {
             cancel: Arc::new(AtomicBool::new(false)),
             hash: HashState::Idle,
             hash_cancel: Arc::new(AtomicBool::new(false)),
+            acl: AclState::default(),
             hash_focus: cx.focus_handle(),
             recursive: false,
             tx,
@@ -382,6 +388,13 @@ impl Properties {
         let targets = self.targets.clone();
         let tx = self.tx.clone();
         let cancel = Arc::clone(&self.cancel);
+        // One item only: an ACL of several items would need a meaning for "the" owner.
+        if let [(path, _)] = self.targets.as_slice() {
+            let (path, tx) = (path.clone(), tx.clone());
+            spawn_thread("properties-acl", move || {
+                let _ = tx.send(Msg::Acl(acl::read(&path)));
+            });
+        }
         // The count needs the rows, the details and the cluster size, nothing else: it starts the
         // moment `read_items` has them, on its own thread, not after the picture, the program and
         // the places (shell calls that can take seconds on a slow drive or a busy virus scanner).
@@ -485,6 +498,7 @@ impl Properties {
                     self.hash = state;
                 }
             }
+            Msg::Acl(state) => self.acl = state,
             Msg::Unblocked(result) => match result {
                 Ok(()) => {
                     self.unblock_error = None;

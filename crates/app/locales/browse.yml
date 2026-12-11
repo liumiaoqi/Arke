@@ -2885,6 +2885,72 @@ props.attributes:
   ru: "Атрибуты и безопасность"
   fr: "Attributs et sécurité"
   ko: "특성 및 보안"
+props.permissions:
+  en: Permissions
+  zh-TW: 權限
+  zh-CN: 权限
+  de: Berechtigungen
+  es: Permisos
+  pt-BR: Permissões
+  ja: アクセス許可
+  ru: "Разрешения"
+  fr: "Autorisations"
+  ko: "사용 권한"
+props.owner:
+  en: Owner
+  zh-TW: 擁有者
+  zh-CN: 所有者
+  de: Besitzer
+  es: Propietario
+  pt-BR: Proprietário
+  ja: 所有者
+  ru: "Владелец"
+  fr: "Propriétaire"
+  ko: "소유자"
+props.my_access:
+  en: My access
+  zh-TW: 我的存取權
+  zh-CN: 我的访问权限
+  de: Mein Zugriff
+  es: Mi acceso
+  pt-BR: Meu acesso
+  ja: 自分のアクセス
+  ru: "Мой доступ"
+  fr: "Mon accès"
+  ko: "내 액세스"
+props.allow:
+  en: Allow
+  zh-TW: 允許
+  zh-CN: 允许
+  de: Zulassen
+  es: Permitir
+  pt-BR: Permitir
+  ja: 許可
+  ru: "Разрешить"
+  fr: "Autoriser"
+  ko: "허용"
+props.deny:
+  en: Deny
+  zh-TW: 拒絕
+  zh-CN: 拒绝
+  de: Verweigern
+  es: Denegar
+  pt-BR: Negar
+  ja: 拒否
+  ru: "Запретить"
+  fr: "Refuser"
+  ko: "거부"
+props.inherited:
+  en: inherited
+  zh-TW: 繼承
+  zh-CN: 继承
+  de: vererbt
+  es: heredado
+  pt-BR: herdado
+  ja: 継承
+  ru: "унаследовано"
+  fr: "hérité"
+  ko: "상속됨"
 props.apply_inside:
   en: Apply to items inside
   zh-TW: 套用到內含項目
