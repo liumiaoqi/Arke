@@ -125,6 +125,23 @@ fn problem_text(id: &'static str, text: &str) -> CardRow {
     }
 }
 
+/// A card's row saying the tool ran and found nothing.
+fn none_row(id: &'static str) -> CardRow {
+    CardRow {
+        element: div()
+            .min_h(px(ROW_H))
+            .px(theme::s_16())
+            .py(theme::s_8())
+            .flex()
+            .items_center()
+            .text_size(theme::fs_13())
+            .text_color(theme::text_muted())
+            .child(div().id(id).child(t!("props.none").into_owned()))
+            .into_any_element(),
+        height: ROW_H,
+    }
+}
+
 /// A card like the settings page's: icon and title above, a box of rows below, a line between
 /// the rows. Returns the card and its height.
 fn card(icon: Icon, title: String, rows: Vec<CardRow>) -> (AnyElement, f32) {
@@ -711,29 +728,30 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
     }
 
-    /// The Open handles card: which processes hold the item. Nothing when none does.
+    /// The Open handles card: which processes hold the item.
     pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
         let HandlesState::Ready(entries) = &self.handles else {
             return None;
         };
-        if entries.is_empty() {
-            return None;
-        }
-        let rows = entries
-            .iter()
-            .take(MAX_HANDLES)
-            .enumerate()
-            .map(|(ix, entry)| {
-                field(
-                    entry.process.clone(),
-                    text_value_at(
-                        ("props-handle", ix),
-                        format!("pid {}  {}", entry.pid, entry.kind),
-                    ),
-                    ROW_H,
-                )
-            })
-            .collect();
+        let rows = if entries.is_empty() {
+            vec![none_row("props-handles-none")]
+        } else {
+            entries
+                .iter()
+                .take(MAX_HANDLES)
+                .enumerate()
+                .map(|(ix, entry)| {
+                    field(
+                        entry.process.clone(),
+                        text_value_at(
+                            ("props-handle", ix),
+                            format!("pid {}  {}", entry.pid, entry.kind),
+                        ),
+                        ROW_H,
+                    )
+                })
+                .collect()
+        };
         Some(card(
             Icon::Settings,
             t!("props.open_handles").into_owned(),
@@ -741,27 +759,28 @@ impl Properties {
         ))
     }
 
-    /// The Streams card: the alternate data streams of the item. Nothing when it has none.
+    /// The Streams card: the alternate data streams of the item.
     pub(super) fn streams_card(&self) -> Option<(AnyElement, f32)> {
         let StreamsState::Ready(streams) = &self.streams else {
             return None;
         };
-        if streams.is_empty() {
-            return None;
-        }
-        let rows = streams
-            .iter()
-            .take(MAX_STREAMS)
-            .enumerate()
-            .map(|(ix, stream)| {
-                let size = stream.size.map_or_else(String::new, format_size);
-                field(
-                    stream.name.clone(),
-                    text_value_at(("props-stream", ix), size),
-                    ROW_H,
-                )
-            })
-            .collect();
+        let rows = if streams.is_empty() {
+            vec![none_row("props-streams-none")]
+        } else {
+            streams
+                .iter()
+                .take(MAX_STREAMS)
+                .enumerate()
+                .map(|(ix, stream)| {
+                    let size = stream.size.map_or_else(String::new, format_size);
+                    field(
+                        stream.name.clone(),
+                        text_value_at(("props-stream", ix), size),
+                        ROW_H,
+                    )
+                })
+                .collect()
+        };
         Some(card(Icon::Settings, t!("props.streams").into_owned(), rows))
     }
 

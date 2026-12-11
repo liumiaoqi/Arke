@@ -2929,6 +2929,17 @@ props.streams:
   ru: "Альтернативные потоки"
   fr: "Flux alternatifs"
   ko: "대체 데이터 스트림"
+props.none:
+  en: None
+  zh-TW: 無
+  zh-CN: 无
+  de: Keine
+  es: Ninguno
+  pt-BR: Nenhum
+  ja: なし
+  ru: "Нет"
+  fr: "Aucun"
+  ko: "없음"
 props.verified:
   en: Verified
   zh-TW: 驗證結果
