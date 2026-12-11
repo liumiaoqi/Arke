@@ -39,16 +39,21 @@ mod cards;
 mod commands;
 mod count;
 mod facts;
+mod handles;
 mod hash;
 mod read;
 mod sigcheck;
+mod streams;
+mod text;
 mod view;
 mod window;
 
 use acl::AclState;
 use count::{Fast, coalesce, count_space, service_profiles, table_reader};
+use handles::HandlesState;
 use read::read_items;
 use sigcheck::SignatureState;
+use streams::StreamsState;
 
 pub(crate) use read::on_disk_of;
 pub(crate) use window::open;
@@ -179,6 +184,8 @@ enum Msg {
     Hash(HashState),
     Acl(AclState),
     Signature(SignatureState),
+    Handles(HandlesState),
+    Streams(StreamsState),
     Unblocked(Result<(), String>),
     /// Reading this drive's file table took this long (ms): remembered for the next count.
     TableTime(String, crate::settings::TableTime),
@@ -209,6 +216,10 @@ pub(crate) struct Properties {
     acl: AclState,
     /// The Signature card: Sigcheck's read of one file.
     signature: SignatureState,
+    /// The Open handles card: Handle's read of one file.
+    handles: HandlesState,
+    /// The Streams card: Streams' read of one item.
+    streams: StreamsState,
     /// The checksum row's control (Calculate, Cancel, Copy): one handle, so the keyboard stays
     /// on the row as they replace each other (#795).
     hash_focus: FocusHandle,
@@ -350,6 +361,8 @@ impl Properties {
             hash_cancel: Arc::new(AtomicBool::new(false)),
             acl: AclState::default(),
             signature: SignatureState::default(),
+            handles: HandlesState::default(),
+            streams: StreamsState::default(),
             hash_focus: cx.focus_handle(),
             recursive: false,
             tx,
@@ -400,11 +413,19 @@ impl Properties {
             spawn_thread("properties-acl", move || {
                 let _ = acl_tx.send(Msg::Acl(acl::read(&acl_path)));
             });
+            let (stream_path, stream_tx) = (path.clone(), tx.clone());
+            spawn_thread("properties-streams", move || {
+                let _ = stream_tx.send(Msg::Streams(streams::read(&stream_path)));
+            });
             // Sigcheck reads a file, not a folder.
             if !*is_folder {
                 let (sig_path, sig_tx) = (path.clone(), tx.clone());
                 spawn_thread("properties-signature", move || {
                     let _ = sig_tx.send(Msg::Signature(sigcheck::read(&sig_path)));
+                });
+                let (handle_path, handle_tx) = (path.clone(), tx.clone());
+                spawn_thread("properties-handles", move || {
+                    let _ = handle_tx.send(Msg::Handles(handles::read(&handle_path)));
                 });
             }
         }
@@ -513,6 +534,8 @@ impl Properties {
             }
             Msg::Acl(state) => self.acl = state,
             Msg::Signature(state) => self.signature = state,
+            Msg::Handles(state) => self.handles = state,
+            Msg::Streams(state) => self.streams = state,
             Msg::Unblocked(result) => match result {
                 Ok(()) => {
                     self.unblock_error = None;

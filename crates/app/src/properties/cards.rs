@@ -10,7 +10,9 @@ use gpui::{
 use rust_i18n::t;
 
 use super::acl::AclState;
+use super::handles::HandlesState;
 use super::sigcheck::SignatureState;
+use super::streams::StreamsState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -31,6 +33,10 @@ struct CardRow {
 const ROW_H: f32 = 42.;
 /// ACEs the Permissions card lists before it only counts the rest.
 const MAX_ACES: usize = 8;
+/// Handles the Open handles card lists.
+const MAX_HANDLES: usize = 6;
+/// Streams the Streams card lists.
+const MAX_STREAMS: usize = 6;
 
 /// The row layout of every card: label on the left, the value (and what goes with it) after it.
 fn field(label: String, value: AnyElement, height: f32) -> CardRow {
@@ -703,6 +709,60 @@ impl Properties {
             }
         }
         Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
+    }
+
+    /// The Open handles card: which processes hold the item. Nothing when none does.
+    pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
+        let HandlesState::Ready(entries) = &self.handles else {
+            return None;
+        };
+        if entries.is_empty() {
+            return None;
+        }
+        let rows = entries
+            .iter()
+            .take(MAX_HANDLES)
+            .enumerate()
+            .map(|(ix, entry)| {
+                field(
+                    entry.process.clone(),
+                    text_value_at(
+                        ("props-handle", ix),
+                        format!("pid {}  {}", entry.pid, entry.kind),
+                    ),
+                    ROW_H,
+                )
+            })
+            .collect();
+        Some(card(
+            Icon::Settings,
+            t!("props.open_handles").into_owned(),
+            rows,
+        ))
+    }
+
+    /// The Streams card: the alternate data streams of the item. Nothing when it has none.
+    pub(super) fn streams_card(&self) -> Option<(AnyElement, f32)> {
+        let StreamsState::Ready(streams) = &self.streams else {
+            return None;
+        };
+        if streams.is_empty() {
+            return None;
+        }
+        let rows = streams
+            .iter()
+            .take(MAX_STREAMS)
+            .enumerate()
+            .map(|(ix, stream)| {
+                let size = stream.size.map_or_else(String::new, format_size);
+                field(
+                    stream.name.clone(),
+                    text_value_at(("props-stream", ix), size),
+                    ROW_H,
+                )
+            })
+            .collect();
+        Some(card(Icon::Settings, t!("props.streams").into_owned(), rows))
     }
 
     #[expect(

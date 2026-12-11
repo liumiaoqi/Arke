@@ -7,6 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use super::text::decode;
+
 /// No console window for the console program we start.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -83,20 +85,6 @@ fn sigcheck_exe() -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// Sigcheck writes UTF-16LE; anything else is taken as UTF-8. A console code page's bytes are
-/// read lossily rather than dropped.
-fn decode(bytes: &[u8]) -> String {
-    let pairs = bytes.as_chunks::<2>().0;
-    let zero_high = pairs.iter().filter(|pair| pair[1] == 0).count();
-    // ASCII text in UTF-16LE has a zero in every second byte; plain text almost never does.
-    if !pairs.is_empty() && zero_high * 2 > pairs.len() {
-        let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
-        String::from_utf16_lossy(&units)
-    } else {
-        String::from_utf8_lossy(bytes).into_owned()
-    }
-}
-
 /// The fields of Sigcheck's output we show. The first line is the path, the rest are
 /// `Field: value` pairs; `n/a` is no value.
 fn parse(text: &str) -> Signature {
@@ -144,13 +132,5 @@ c:\\windows\\system32\\notepad.exe:
             signature.version.as_deref(),
             Some("10.0.26100.9818 (WinBuild.160101.0800)")
         );
-    }
-
-    #[test]
-    fn decodes_utf16le() {
-        let text = "Verified:\tUnsigned\r\n";
-        let bytes: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        assert_eq!(decode(&bytes), text);
-        assert_eq!(decode(b"Verified:\tUnsigned\n"), "Verified:\tUnsigned\n");
     }
 }

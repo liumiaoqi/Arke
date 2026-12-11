@@ -2907,6 +2907,28 @@ props.signature:
   ru: "Подпись"
   fr: "Signature"
   ko: "서명"
+props.open_handles:
+  en: Open handles
+  zh-TW: 開啟中的控制代碼
+  zh-CN: 打开的句柄
+  de: Offene Handles
+  es: Identificadores abiertos
+  pt-BR: Identificadores abertos
+  ja: 開いているハンドル
+  ru: "Открытые дескрипторы"
+  fr: "Handles ouverts"
+  ko: "열린 핸들"
+props.streams:
+  en: Alternate streams
+  zh-TW: 替代資料流
+  zh-CN: 备用数据流
+  de: Alternative Datenströme
+  es: Flujos alternativos
+  pt-BR: Fluxos alternativos
+  ja: 代替データストリーム
+  ru: "Альтернативные потоки"
+  fr: "Flux alternatifs"
+  ko: "대체 데이터 스트림"
 props.verified:
   en: Verified
   zh-TW: 驗證結果
