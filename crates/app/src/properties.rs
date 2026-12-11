@@ -425,6 +425,7 @@ impl Properties {
                 });
                 let (handle_path, handle_tx) = (path.clone(), tx.clone());
                 spawn_thread("properties-handles", move || {
+                    let _ = handle_tx.send(Msg::Handles(HandlesState::Loading));
                     let _ = handle_tx.send(Msg::Handles(handles::read(&handle_path)));
                 });
             }

@@ -17,6 +17,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub(crate) enum HandlesState {
     #[default]
     Idle,
+    /// AccessChk/Handle is running.
+    Loading,
     Ready(Vec<HandleEntry>),
     /// Handle is not installed, or it failed.
     Unavailable,
@@ -131,5 +133,28 @@ notepad.exe        pid: 1234   type: File           2A4: C:\\Users\\me\\a.txt
     fn ignores_what_is_not_a_handle_line() {
         assert!(parse("No matching handles found.\n").is_empty());
         assert!(parse("").is_empty());
+    }
+
+    /// End to end with the real tool: this process holds a file open, so Handle must report it.
+    /// Skipped where Handle is not installed.
+    #[test]
+    fn finds_this_process_holding_a_file() {
+        if handle_exe().is_none() {
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("held.txt");
+        std::fs::write(&file, b"x").expect("write");
+        let held = std::fs::File::open(&file).expect("open");
+        let state = read(&file);
+        drop(held);
+        let HandlesState::Ready(entries) = state else {
+            panic!("handle did not answer: {state:?}");
+        };
+        assert!(
+            entries.iter().any(|entry| entry.pid == std::process::id()),
+            "this process ({}) holds it: {entries:?}",
+            std::process::id()
+        );
     }
 }

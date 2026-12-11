@@ -125,8 +125,8 @@ fn problem_text(id: &'static str, text: &str) -> CardRow {
     }
 }
 
-/// A card's row saying the tool ran and found nothing.
-fn none_row(id: &'static str) -> CardRow {
+/// A card's row saying what a tool found (or that it is reading).
+fn none_row(id: &'static str, text: SharedString) -> CardRow {
     CardRow {
         element: div()
             .min_h(px(ROW_H))
@@ -136,7 +136,7 @@ fn none_row(id: &'static str) -> CardRow {
             .items_center()
             .text_size(theme::fs_13())
             .text_color(theme::text_muted())
-            .child(div().id(id).child(t!("props.none").into_owned()))
+            .child(div().id(id).child(text))
             .into_any_element(),
         height: ROW_H,
     }
@@ -728,35 +728,44 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
     }
 
-    /// The Open handles card: which processes hold the item.
+    /// The Open handles card: which processes hold the item, reading, or none.
     pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
-        let HandlesState::Ready(entries) = &self.handles else {
-            return None;
+        let (rows, title) = match &self.handles {
+            HandlesState::Loading => (
+                vec![none_row(
+                    "props-handles-reading",
+                    t!("props.reading").into_owned().into(),
+                )],
+                t!("props.open_handles").into_owned(),
+            ),
+            HandlesState::Ready(entries) if entries.is_empty() => (
+                vec![none_row(
+                    "props-handles-none",
+                    t!("props.none").into_owned().into(),
+                )],
+                t!("props.open_handles").into_owned(),
+            ),
+            HandlesState::Ready(entries) => (
+                entries
+                    .iter()
+                    .take(MAX_HANDLES)
+                    .enumerate()
+                    .map(|(ix, entry)| {
+                        field(
+                            entry.process.clone(),
+                            text_value_at(
+                                ("props-handle", ix),
+                                format!("pid {}  {}", entry.pid, entry.kind),
+                            ),
+                            ROW_H,
+                        )
+                    })
+                    .collect(),
+                format!("{} ({})", t!("props.open_handles"), entries.len()),
+            ),
+            HandlesState::Idle | HandlesState::Unavailable => return None,
         };
-        let rows = if entries.is_empty() {
-            vec![none_row("props-handles-none")]
-        } else {
-            entries
-                .iter()
-                .take(MAX_HANDLES)
-                .enumerate()
-                .map(|(ix, entry)| {
-                    field(
-                        entry.process.clone(),
-                        text_value_at(
-                            ("props-handle", ix),
-                            format!("pid {}  {}", entry.pid, entry.kind),
-                        ),
-                        ROW_H,
-                    )
-                })
-                .collect()
-        };
-        Some(card(
-            Icon::Settings,
-            t!("props.open_handles").into_owned(),
-            rows,
-        ))
+        Some(card(Icon::Settings, title, rows))
     }
 
     /// The Streams card: the alternate data streams of the item.
@@ -765,7 +774,10 @@ impl Properties {
             return None;
         };
         let rows = if streams.is_empty() {
-            vec![none_row("props-streams-none")]
+            vec![none_row(
+                "props-streams-none",
+                t!("props.none").into_owned().into(),
+            )]
         } else {
             streams
                 .iter()
