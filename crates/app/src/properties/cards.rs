@@ -16,7 +16,7 @@ use super::streams::StreamsState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
-use crate::components::{CheckState, Checkbox};
+use crate::components::{Button, CheckState, Checkbox};
 use crate::keynav::KeyStop as _;
 use crate::shell::{ATTR_HIDDEN, ATTR_READONLY};
 use crate::theme;
@@ -728,9 +728,10 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
     }
 
-    /// The Open handles card: which programs have the item open (the Restart Manager).
-    pub(super) fn handles_card(&self) -> Option<(AnyElement, f32)> {
-        let (rows, title) = match &self.handles {
+    /// The Open handles card: which programs have the item open (the Restart Manager), and the
+    /// detailed query to copy when that is not enough.
+    pub(super) fn handles_card(&self, cx: &mut Context<Self>) -> Option<(AnyElement, f32)> {
+        let (mut rows, title) = match &self.handles {
             HandlesState::Loading => (
                 vec![none_row(
                     "props-handles-reading",
@@ -762,6 +763,34 @@ impl Properties {
             ),
             HandlesState::Idle => return None,
         };
+        if let Some(command) = self
+            .targets
+            .first()
+            .and_then(|(path, _)| super::handles::fallback_command(path))
+        {
+            let copy = command.clone();
+            rows.push(field(
+                t!("props.fallback").into_owned(),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(theme::s_8())
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(theme::fs_12())
+                            .child(command),
+                    )
+                    .child(Button::new("props-handles-copy", t!("props.hash_copy")).on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, _| {
+                            this.copy_text(copy.clone());
+                        }),
+                    ))
+                    .into_any_element(),
+                ROW_H,
+            ));
+        }
         Some(card(Icon::Settings, title, rows))
     }
 
