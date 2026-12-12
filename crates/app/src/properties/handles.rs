@@ -29,7 +29,7 @@ pub(crate) fn read(path: &Path) -> HandlesState {
 pub(crate) fn fallback_command(path: &Path) -> Option<String> {
     let exe = handle_exe()?;
     Some(format!(
-        "\"{}\" -accepteula -nobanner -l \"{}\"",
+        "& \"{}\" -accepteula -nobanner -l \"{}\"",
         exe.display(),
         path.display()
     ))
