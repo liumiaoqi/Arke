@@ -1480,7 +1480,7 @@ cmd.open_terminal:
   ru: "Открыть в Терминале"
   fr: "Ouvrir dans Terminal"
   ko: "터미널에서 열기"
-<<<<<<< HEAD
+  th: "เปิดในเทอร์มินัล"
 cmd.download_url:
   en: Download URL to This Folder
   zh-TW: 下載 URL 到此資料夾
@@ -1492,9 +1492,7 @@ cmd.download_url:
   ru: "Скачать URL в эту папку"
   fr: "Télécharger l'URL dans ce dossier"
   ko: "이 폴더로 URL 다운로드"
-=======
-  th: "เปิดในเทอร์มินัล"
->>>>>>> upstream/main
+  th: "ดาวน์โหลด URL ไปยังโฟลเดอร์นี้"
 cmd.new_window:
   en: New window
   zh-TW: 新增視窗

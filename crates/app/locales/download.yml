@@ -13,6 +13,7 @@ download.title:
   ru: "Скачать"
   fr: "Télécharger"
   ko: "다운로드"
+  th: "ดาวน์โหลด"
 download.folder:
   en: Folder
   zh-TW: 資料夾
@@ -24,6 +25,7 @@ download.folder:
   ru: "Папка"
   fr: "Dossier"
   ko: "폴더"
+  th: "โฟลเดอร์"
 download.url:
   en: URL
   zh-TW: URL
@@ -35,6 +37,7 @@ download.url:
   ru: URL
   fr: URL
   ko: URL
+  th: "URL"
 download.name:
   en: File name (optional)
   zh-TW: 檔案名稱（選填）
@@ -46,6 +49,7 @@ download.name:
   ru: "Имя файла (необязательно)"
   fr: "Nom du fichier (facultatif)"
   ko: "파일 이름 (선택)"
+  th: "ชื่อไฟล์ (ไม่บังคับ)"
 download.mirrors:
   en: "Mirrors (comma-separated)"
   zh-TW: "鏡像（逗號分隔）"
@@ -57,6 +61,7 @@ download.mirrors:
   ru: "Зеркала (через запятую)"
   fr: "Miroirs (séparés par des virgules)"
   ko: "미러 (쉼표로 구분)"
+  th: "มิเรอร์ (คั่นด้วยจุลภาค)"
 download.force:
   en: Overwrite if it exists
   zh-TW: 已存在時覆寫
@@ -68,6 +73,7 @@ download.force:
   ru: "Перезаписать, если существует"
   fr: "Remplacer s'il existe"
   ko: "존재하면 덮어쓰기"
+  th: "เขียนทับถ้ามีอยู่"
 download.no_cd:
   en: Ignore the server's file name
   zh-TW: 忽略伺服器給的檔名
@@ -79,6 +85,7 @@ download.no_cd:
   ru: "Не брать имя файла с сервера"
   fr: "Ignorer le nom de fichier du serveur"
   ko: "서버가 준 파일 이름 무시"
+  th: "ไม่ใช้ชื่อไฟล์จากเซิร์ฟเวอร์"
 download.sha1:
   en: SHA-1 (optional)
   zh-TW: SHA-1（選填）
@@ -90,6 +97,7 @@ download.sha1:
   ru: "SHA-1 (необязательно)"
   fr: "SHA-1 (facultatif)"
   ko: "SHA-1 (선택)"
+  th: "SHA-1 (ไม่บังคับ)"
 download.sha256:
   en: SHA-256 (optional)
   zh-TW: SHA-256（選填）
@@ -101,6 +109,7 @@ download.sha256:
   ru: "SHA-256 (необязательно)"
   fr: "SHA-256 (facultatif)"
   ko: "SHA-256 (선택)"
+  th: "SHA-256 (ไม่บังคับ)"
 download.size:
   en: Size in bytes (optional)
   zh-TW: 大小（位元組，選填）
@@ -112,6 +121,7 @@ download.size:
   ru: "Размер в байтах (необязательно)"
   fr: "Taille en octets (facultatif)"
   ko: "크기(바이트, 선택)"
+  th: "ขนาดเป็นไบต์ (ไม่บังคับ)"
 download.pack_file:
   en: "Modpack file (.mrpack or .zip)"
   zh-TW: "整合包檔案（.mrpack 或 .zip）"
@@ -123,6 +133,7 @@ download.pack_file:
   ru: "Файл модпака (.mrpack или .zip)"
   fr: "Fichier de modpack (.mrpack ou .zip)"
   ko: "모드팩 파일 (.mrpack 또는 .zip)"
+  th: "ไฟล์มอดแพ็ก (.mrpack หรือ .zip)"
 download.version:
   en: "Minecraft version (e.g. 1.20.1)"
   zh-TW: "Minecraft 版本（例如 1.20.1）"
@@ -134,6 +145,7 @@ download.version:
   ru: "Версия Minecraft (например 1.20.1)"
   fr: "Version de Minecraft (ex. 1.20.1)"
   ko: "Minecraft 버전 (예: 1.20.1)"
+  th: "เวอร์ชัน Minecraft (เช่น 1.20.1)"
 download.script:
   en: "Download script (.toml)"
   zh-TW: "下載腳本（.toml）"
@@ -145,6 +157,7 @@ download.script:
   ru: "Скрипт загрузки (.toml)"
   fr: "Script de téléchargement (.toml)"
   ko: "다운로드 스크립트 (.toml)"
+  th: "สคริปต์ดาวน์โหลด (.toml)"
 download.parallel:
   en: Run tasks in parallel
   zh-TW: 平行執行任務
@@ -156,6 +169,7 @@ download.parallel:
   ru: "Запускать задачи параллельно"
   fr: "Exécuter les tâches en parallèle"
   ko: "작업을 병렬로 실행"
+  th: "ทำงานแบบขนาน"
 download.probe_urls:
   en: "URLs (comma-separated)"
   zh-TW: "URL（逗號分隔）"
@@ -167,6 +181,7 @@ download.probe_urls:
   ru: "URL (через запятую)"
   fr: "URL (séparées par des virgules)"
   ko: "URL (쉼표로 구분)"
+  th: "URL (คั่นด้วยจุลภาค)"
 download.probe_seconds:
   en: Seconds per URL
   zh-TW: 每個 URL 測幾秒
@@ -178,6 +193,7 @@ download.probe_seconds:
   ru: "Секунд на URL"
   fr: "Secondes par URL"
   ko: "URL당 초"
+  th: "วินาทีต่อ URL"
 download.verify_paths:
   en: "Files or folders (comma-separated)"
   zh-TW: "檔案或資料夾（逗號分隔）"
@@ -189,6 +205,7 @@ download.verify_paths:
   ru: "Файлы или папки (через запятую)"
   fr: "Fichiers ou dossiers (séparés par des virgules)"
   ko: "파일 또는 폴더 (쉼표로 구분)"
+  th: "ไฟล์หรือโฟลเดอร์ (คั่นด้วยจุลภาค)"
 download.init_force:
   en: Overwrite the existing config
   zh-TW: 覆寫現有設定
@@ -200,6 +217,7 @@ download.init_force:
   ru: "Перезаписать существующую конфигурацию"
   fr: "Remplacer la configuration existante"
   ko: "기존 설정 덮어쓰기"
+  th: "เขียนทับการตั้งค่าที่มีอยู่"
 download.options:
   en: Options
   zh-TW: 選項
@@ -211,6 +229,7 @@ download.options:
   ru: "Параметры"
   fr: "Options"
   ko: "옵션"
+  th: "ตัวเลือก"
 download.proxy:
   en: "Proxy (e.g. http://127.0.0.1:7897)"
   zh-TW: "代理（例如 http://127.0.0.1:7897）"
@@ -222,6 +241,7 @@ download.proxy:
   ru: "Прокси (например http://127.0.0.1:7897)"
   fr: "Proxy (ex. http://127.0.0.1:7897)"
   ko: "프록시 (예: http://127.0.0.1:7897)"
+  th: "พร็อกซี (เช่น http://127.0.0.1:7897)"
 download.retry:
   en: Retries
   zh-TW: 重試次數
@@ -233,6 +253,7 @@ download.retry:
   ru: "Повторы"
   fr: "Nouvelles tentatives"
   ko: "재시도"
+  th: "ลองใหม่"
 download.concurrency:
   en: Parallel files
   zh-TW: 同時下載檔案數
@@ -244,6 +265,7 @@ download.concurrency:
   ru: "Параллельных файлов"
   fr: "Fichiers en parallèle"
   ko: "동시 파일 수"
+  th: "ไฟล์พร้อมกัน"
 download.piece_conns:
   en: Connections per file
   zh-TW: 每個檔案的分片連線數
@@ -255,6 +277,7 @@ download.piece_conns:
   ru: "Соединений на файл"
   fr: "Connexions par fichier"
   ko: "파일당 연결 수"
+  th: "การเชื่อมต่อต่อไฟล์"
 download.timeout:
   en: Timeout (seconds)
   zh-TW: 逾時（秒）
@@ -266,6 +289,7 @@ download.timeout:
   ru: "Тайм-аут (секунд)"
   fr: "Délai (secondes)"
   ko: "시간 제한(초)"
+  th: "หมดเวลา (วินาที)"
 download.max_speed:
   en: "Speed limit (e.g. 5M)"
   zh-TW: "限速（例如 5M）"
@@ -277,6 +301,7 @@ download.max_speed:
   ru: "Ограничение скорости (например 5M)"
   fr: "Limite de vitesse (ex. 5M)"
   ko: "속도 제한 (예: 5M)"
+  th: "จำกัดความเร็ว (เช่น 5M)"
 download.config:
   en: Config file
   zh-TW: 設定檔
@@ -288,6 +313,7 @@ download.config:
   ru: "Файл конфигурации"
   fr: "Fichier de configuration"
   ko: "설정 파일"
+  th: "ไฟล์การตั้งค่า"
 download.require_sha1:
   en: Refuse files without a SHA-1
   zh-TW: 沒有 SHA-1 就拒絕下載
@@ -299,6 +325,7 @@ download.require_sha1:
   ru: "Отклонять файлы без SHA-1"
   fr: "Refuser les fichiers sans SHA-1"
   ko: "SHA-1이 없으면 거부"
+  th: "ปฏิเสธไฟล์ที่ไม่มี SHA-1"
 download.queue:
   en: Queue
   zh-TW: 加入佇列
@@ -310,6 +337,7 @@ download.queue:
   ru: "В очередь"
   fr: "Mettre en file"
   ko: "대기열에 추가"
+  th: "เข้าคิว"
 download.queued:
   en: "%{count} queued"
   zh-TW: "佇列中 %{count} 項"
@@ -321,6 +349,7 @@ download.queued:
   ru: "В очереди: %{count}"
   fr: "%{count} en attente"
   ko: "%{count}개 대기 중"
+  th: "อยู่ในคิว %{count}"
 download.cancel:
   en: Cancel
   zh-TW: 取消
@@ -332,6 +361,7 @@ download.cancel:
   ru: "Отмена"
   fr: "Annuler"
   ko: "취소"
+  th: "ยกเลิก"
 download.close:
   en: Close
   zh-TW: 關閉
@@ -343,6 +373,7 @@ download.close:
   ru: "Закрыть"
   fr: "Fermer"
   ko: "닫기"
+  th: "ปิด"
 download.running:
   en: "Downloading…"
   zh-TW: "下載中…"
@@ -354,6 +385,7 @@ download.running:
   ru: "Загрузка…"
   fr: "Téléchargement…"
   ko: "다운로드 중…"
+  th: "กำลังดาวน์โหลด…"
 download.done:
   en: Finished
   zh-TW: 完成
@@ -365,6 +397,7 @@ download.done:
   ru: "Готово"
   fr: "Terminé"
   ko: "완료"
+  th: "เสร็จแล้ว"
 download.failed:
   en: "Failed (exit code %{code})"
   zh-TW: "失敗（退出碼 %{code}）"
@@ -376,6 +409,7 @@ download.failed:
   ru: "Ошибка (код выхода %{code})"
   fr: "Échec (code de sortie %{code})"
   ko: "실패 (종료 코드 %{code})"
+  th: "ล้มเหลว (รหัสออก %{code})"
 download.cancelled:
   en: Cancelled
   zh-TW: 已取消
@@ -387,6 +421,7 @@ download.cancelled:
   ru: "Отменено"
   fr: "Annulé"
   ko: "취소됨"
+  th: "ยกเลิกแล้ว"
 download.missing:
   en: Fill in the fields this mode needs.
   zh-TW: 請填寫這個模式需要的欄位。
@@ -398,6 +433,7 @@ download.missing:
   ru: "Заполните поля, нужные этому режиму."
   fr: "Remplissez les champs nécessaires à ce mode."
   ko: "이 모드에 필요한 항목을 입력하세요."
+  th: "กรอกช่องที่โหมดนี้ต้องการ"
 download.no_exe:
   en: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
   zh-TW: "找不到 mc-downloader.exe。請把它放到 arke.exe 旁邊，或設定 MC_DOWNLOADER_EXE。"
@@ -409,6 +445,7 @@ download.no_exe:
   ru: "mc-downloader.exe не найден. Положите его рядом с arke.exe или задайте MC_DOWNLOADER_EXE."
   fr: "mc-downloader.exe introuvable. Placez-le à côté d'arke.exe ou définissez MC_DOWNLOADER_EXE."
   ko: "mc-downloader.exe를 찾을 수 없습니다. arke.exe 옆에 두거나 MC_DOWNLOADER_EXE를 설정하세요."
+  th: "ไม่พบ mc-downloader.exe วางไว้ข้าง arke.exe หรือตั้ง MC_DOWNLOADER_EXE"
 download.spawn_failed:
   en: "Could not start mc-downloader: %{error}"
   zh-TW: "無法啟動 mc-downloader：%{error}"
@@ -420,6 +457,7 @@ download.spawn_failed:
   ru: "Не удалось запустить mc-downloader: %{error}"
   fr: "Impossible de lancer mc-downloader : %{error}"
   ko: "mc-downloader를 시작할 수 없습니다: %{error}"
+  th: "เริ่ม mc-downloader ไม่ได้: %{error}"
 download.hint_exists:
   en: The file is already there. Tick overwrite to replace it.
   zh-TW: 檔案已存在。勾選「已存在時覆寫」可取代它。
@@ -431,6 +469,7 @@ download.hint_exists:
   ru: "Файл уже существует. Включите перезапись, чтобы заменить его."
   fr: "Le fichier existe déjà. Cochez « Remplacer » pour l'écraser."
   ko: "파일이 이미 있습니다. 덮어쓰려면 '존재하면 덮어쓰기'를 선택하세요."
+  th: "ไฟล์มีอยู่แล้ว ติ๊กเขียนทับเพื่อแทนที่"
 download.hint_checksum:
   en: The file did not match its checksum. Try downloading it again.
   zh-TW: 檔案校驗不符。請重新下載。
@@ -442,6 +481,7 @@ download.hint_checksum:
   ru: "Контрольная сумма не совпала. Скачайте файл заново."
   fr: "La somme de contrôle ne correspond pas. Retéléchargez le fichier."
   ko: "체크섬이 일치하지 않습니다. 다시 다운로드하세요."
+  th: "ไฟล์ไม่ตรงกับเช็กซัม ลองดาวน์โหลดใหม่"
 download.hint_unsafe:
   en: mc-downloader refused an unsafe path.
   zh-TW: mc-downloader 拒絕了不安全的落地路徑。
@@ -453,6 +493,7 @@ download.hint_unsafe:
   ru: "mc-downloader отклонил небезопасный путь."
   fr: "mc-downloader a refusé un chemin non sûr."
   ko: "mc-downloader가 안전하지 않은 경로를 거부했습니다."
+  th: "mc-downloader ปฏิเสธพาธที่ไม่ปลอดภัย"
 download.hint_source:
   en: A download source may be missing from mc-downloader's configuration.
   zh-TW: mc-downloader 的設定裡可能缺少下載源。
@@ -464,6 +505,7 @@ download.hint_source:
   ru: "В конфигурации mc-downloader может не хватать источника загрузки."
   fr: "Une source de téléchargement manque peut-être dans la configuration de mc-downloader."
   ko: "mc-downloader 설정에 다운로드 소스가 없을 수 있습니다."
+  th: "อาจขาดแหล่งดาวน์โหลดในการตั้งค่า mc-downloader"
 download.hint_not_found:
   en: The server said the file was not found (404).
   zh-TW: 伺服器回報找不到檔案（404）。
@@ -475,6 +517,7 @@ download.hint_not_found:
   ru: "Сервер сообщил, что файл не найден (404)."
   fr: "Le serveur indique que le fichier est introuvable (404)."
   ko: "서버가 파일을 찾을 수 없다고 응답했습니다 (404)."
+  th: "เซิร์ฟเวอร์บอกว่าไม่พบไฟล์ (404)"
 download.hint_access:
   en: Access denied. Check the folder's permissions or pick another one.
   zh-TW: 拒絕存取。請檢查資料夾權限或換一個。
@@ -486,6 +529,7 @@ download.hint_access:
   ru: "Доступ запрещён. Проверьте права на папку или выберите другую."
   fr: "Accès refusé. Vérifiez les droits du dossier ou choisissez-en un autre."
   ko: "액세스가 거부되었습니다. 폴더 권한을 확인하거나 다른 폴더를 선택하세요."
+  th: "เข้าถึงถูกปฏิเสธ ตรวจสอบสิทธิ์ของโฟลเดอร์หรือเลือกโฟลเดอร์อื่น"
 download.hint_disk:
   en: Not enough disk space.
   zh-TW: 磁碟空間不足。
@@ -497,6 +541,7 @@ download.hint_disk:
   ru: "Не хватает места на диске."
   fr: "Espace disque insuffisant."
   ko: "디스크 공간이 부족합니다."
+  th: "พื้นที่ดิสก์ไม่พอ"
 download.hint_network:
   en: Network problem. Check the connection or the mirror.
   zh-TW: 網路問題。請檢查連線或鏡像。
@@ -508,6 +553,7 @@ download.hint_network:
   ru: "Проблема с сетью. Проверьте подключение или зеркало."
   fr: "Problème de réseau. Vérifiez la connexion ou le miroir."
   ko: "네트워크 문제입니다. 연결이나 미러를 확인하세요."
+  th: "ปัญหาเครือข่าย ตรวจสอบการเชื่อมต่อหรือมิเรอร์"
 download.hint_usage:
   en: The arguments are wrong. Check the fields for this mode.
   zh-TW: 參數不對。請檢查這個模式的欄位。
@@ -519,6 +565,7 @@ download.hint_usage:
   ru: "Аргументы неверны. Проверьте поля этого режима."
   fr: "Les arguments sont incorrects. Vérifiez les champs de ce mode."
   ko: "인자가 올바르지 않습니다. 이 모드의 항목을 확인하세요."
+  th: "อาร์กิวเมนต์ไม่ถูกต้อง ตรวจสอบช่องของโหมดนี้"
 download.build_known:
   en: recognized
   zh-TW: 已識別
@@ -530,6 +577,7 @@ download.build_known:
   ru: "распознан"
   fr: "reconnu"
   ko: "인식됨"
+  th: "รู้จัก"
 download.build_mismatch:
   en: "hash mismatch, falling back to the log"
   zh-TW: "雜湊不符，回退到日誌模式"
@@ -541,6 +589,7 @@ download.build_mismatch:
   ru: "хэш не совпал, откат к журналу"
   fr: "empreinte différente, retour au journal"
   ko: "해시 불일치, 로그로 대체"
+  th: "แฮชไม่ตรง กลับไปใช้บันทึก"
 download.build_unpinned:
   en: "no pinned hash, probing"
   zh-TW: "沒有釘住的雜湊，改用探測"
@@ -552,6 +601,7 @@ download.build_unpinned:
   ru: "хэш не закреплён, проверка возможностей"
   fr: "aucune empreinte fixée, sondage"
   ko: "고정 해시 없음, 기능 확인 중"
+  th: "ไม่มีแฮชที่ปักไว้ กำลังตรวจสอบ"
 download.summary_failed:
   en: "Failed: %{class}"
   zh-TW: "失敗：%{class}"
@@ -563,6 +613,7 @@ download.summary_failed:
   ru: "Ошибка: %{class}"
   fr: "Échec : %{class}"
   ko: "실패: %{class}"
+  th: "ล้มเหลว: %{class}"
 download.summary_bytes:
   en: "%{size} downloaded"
   zh-TW: "已下載 %{size}"
@@ -574,6 +625,7 @@ download.summary_bytes:
   ru: "Загружено %{size}"
   fr: "%{size} téléchargés"
   ko: "%{size} 다운로드됨"
+  th: "ดาวน์โหลด %{size}"
 download.summary_time:
   en: "%{seconds} s"
   zh-TW: "%{seconds} 秒"
@@ -585,6 +637,7 @@ download.summary_time:
   ru: "%{seconds} с"
   fr: "%{seconds} s"
   ko: "%{seconds}초"
+  th: "%{seconds} วินาที"
 download.summary_retries:
   en: "%{count} retries"
   zh-TW: "重試 %{count} 次"
@@ -596,6 +649,7 @@ download.summary_retries:
   ru: "Повторов: %{count}"
   fr: "%{count} nouvelles tentatives"
   ko: "%{count}회 재시도"
+  th: "ลองใหม่ %{count} ครั้ง"
 download.summary_sources:
   en: "%{count} source failures"
   zh-TW: "下載源失敗 %{count} 次"
@@ -607,6 +661,7 @@ download.summary_sources:
   ru: "Сбоев источников: %{count}"
   fr: "%{count} échecs de source"
   ko: "소스 실패 %{count}회"
+  th: "แหล่งล้มเหลว %{count} ครั้ง"
 download.source_probe_threshold:
   en: Source failures before cooling down
   zh-TW: 源熔斷前允許的失敗次數
@@ -618,6 +673,7 @@ download.source_probe_threshold:
   ru: "Сбоев источника до охлаждения"
   fr: "Échecs d'une source avant refroidissement"
   ko: "소스 냉각 전 실패 횟수"
+  th: "จำนวนครั้งที่แหล่งล้มเหลวก่อนพัก"
 download.source_cooldown:
   en: Source cooldown (seconds)
   zh-TW: 源冷卻時間（秒）
@@ -629,6 +685,7 @@ download.source_cooldown:
   ru: "Охлаждение источника (секунд)"
   fr: "Refroidissement de la source (secondes)"
   ko: "소스 냉각(초)"
+  th: "เวลาพักของแหล่ง (วินาที)"
 download.source_share_off:
   en: Use the old source selection
   zh-TW: 使用舊的選源方式
@@ -640,6 +697,7 @@ download.source_share_off:
   ru: "Старый выбор источников"
   fr: "Utiliser l'ancienne sélection de sources"
   ko: "이전 소스 선택 사용"
+  th: "ใช้การเลือกแหล่งแบบเก่า"
 download.resume_off:
   en: Start the script over (no resume)
   zh-TW: 腳本從頭開始（不續跑）
@@ -651,6 +709,7 @@ download.resume_off:
   ru: "Начать скрипт заново (без продолжения)"
   fr: "Reprendre le script à zéro (sans reprise)"
   ko: "스크립트를 처음부터 (이어받기 안 함)"
+  th: "เริ่มสคริปต์ใหม่ (ไม่ทำต่อ)"
 download.mode_pack:
   en: Modpack
   zh-TW: 整合包
@@ -662,6 +721,7 @@ download.mode_pack:
   ru: "Модпак"
   fr: "Modpack"
   ko: "모드팩"
+  th: "มอดแพ็ก"
 download.mode_vanilla:
   en: Vanilla
   zh-TW: 原版
@@ -673,6 +733,7 @@ download.mode_vanilla:
   ru: "Ванилла"
   fr: "Vanilla"
   ko: "바닐라"
+  th: "วานิลลา"
 download.mode_script:
   en: Script
   zh-TW: 腳本
@@ -684,6 +745,7 @@ download.mode_script:
   ru: "Скрипт"
   fr: "Script"
   ko: "스크립트"
+  th: "สคริปต์"
 download.mode_probe:
   en: Probe
   zh-TW: 測速
@@ -695,6 +757,7 @@ download.mode_probe:
   ru: "Проверка"
   fr: "Sonder"
   ko: "속도 측정"
+  th: "วัดความเร็ว"
 download.mode_verify:
   en: Verify
   zh-TW: 複核
@@ -706,6 +769,7 @@ download.mode_verify:
   ru: "Проверить"
   fr: "Vérifier"
   ko: "검증"
+  th: "ตรวจสอบ"
 download.mode_init:
   en: Config
   zh-TW: 設定
@@ -717,3 +781,4 @@ download.mode_init:
   ru: "Конфигурация"
   fr: "Configuration"
   ko: "설정"
+  th: "การตั้งค่า"

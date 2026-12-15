@@ -3294,7 +3294,7 @@ props.attributes:
   ru: "Атрибуты и безопасность"
   fr: "Attributs et sécurité"
   ko: "특성 및 보안"
-<<<<<<< HEAD
+  th: "แอตทริบิวต์และความปลอดภัย"
 props.permissions:
   en: Permissions
   zh-TW: 權限
@@ -3306,6 +3306,7 @@ props.permissions:
   ru: "Разрешения"
   fr: "Autorisations"
   ko: "사용 권한"
+  th: "สิทธิ์"
 props.signature:
   en: Signature
   zh-TW: 簽章
@@ -3317,6 +3318,7 @@ props.signature:
   ru: "Подпись"
   fr: "Signature"
   ko: "서명"
+  th: "ลายเซ็น"
 props.open_handles:
   en: Open handles
   zh-TW: 開啟中的控制代碼
@@ -3328,6 +3330,7 @@ props.open_handles:
   ru: "Открытые дескрипторы"
   fr: "Handles ouverts"
   ko: "열린 핸들"
+  th: "แฮนเดิลที่เปิดอยู่"
 props.streams:
   en: Alternate streams
   zh-TW: 替代資料流
@@ -3339,6 +3342,7 @@ props.streams:
   ru: "Альтернативные потоки"
   fr: "Flux alternatifs"
   ko: "대체 데이터 스트림"
+  th: "สตรีมสำรอง"
 props.none:
   en: None
   zh-TW: 無
@@ -3350,6 +3354,7 @@ props.none:
   ru: "Нет"
   fr: "Aucun"
   ko: "없음"
+  th: "ไม่มี"
 props.reading:
   en: Reading…
   zh-TW: 讀取中…
@@ -3361,6 +3366,7 @@ props.reading:
   ru: "Чтение…"
   fr: "Lecture…"
   ko: "읽는 중…"
+  th: "กำลังอ่าน…"
 props.timed_out:
   en: Took too long, gave up
   zh-TW: 太久了，已放棄
@@ -3372,6 +3378,7 @@ props.timed_out:
   ru: "Слишком долго, отменено"
   fr: "Trop long, abandonné"
   ko: "너무 오래 걸려 중단했습니다"
+  th: "ใช้เวลานานเกินไป ยกเลิกแล้ว"
 props.fallback:
   en: Fallback
   zh-TW: 退路
@@ -3383,6 +3390,7 @@ props.fallback:
   ru: "Запасной вариант"
   fr: "Solution de repli"
   ko: "대체 방법"
+  th: "ทางเลือกสำรอง"
 props.verified:
   en: Verified
   zh-TW: 驗證結果
@@ -3394,6 +3402,7 @@ props.verified:
   ru: "Проверено"
   fr: "Vérifié"
   ko: "검증"
+  th: "ตรวจสอบแล้ว"
 props.signed:
   en: Signed
   zh-TW: 已簽署
@@ -3405,6 +3414,7 @@ props.signed:
   ru: "Подписано"
   fr: "Signé"
   ko: "서명됨"
+  th: "ลงนามแล้ว"
 props.unsigned:
   en: Unsigned
   zh-TW: 未簽署
@@ -3416,6 +3426,7 @@ props.unsigned:
   ru: "Не подписано"
   fr: "Non signé"
   ko: "서명 안 됨"
+  th: "ไม่ได้ลงนาม"
 props.publisher:
   en: Publisher
   zh-TW: 發行者
@@ -3427,6 +3438,7 @@ props.publisher:
   ru: "Издатель"
   fr: "Éditeur"
   ko: "게시자"
+  th: "ผู้เผยแพร่"
 props.company:
   en: Company
   zh-TW: 公司
@@ -3438,6 +3450,7 @@ props.company:
   ru: "Компания"
   fr: "Société"
   ko: "회사"
+  th: "บริษัท"
 props.file_version:
   en: File version
   zh-TW: 檔案版本
@@ -3449,6 +3462,7 @@ props.file_version:
   ru: "Версия файла"
   fr: "Version du fichier"
   ko: "파일 버전"
+  th: "เวอร์ชันไฟล์"
 props.owner:
   en: Owner
   zh-TW: 擁有者
@@ -3460,6 +3474,7 @@ props.owner:
   ru: "Владелец"
   fr: "Propriétaire"
   ko: "소유자"
+  th: "เจ้าของ"
 props.my_access:
   en: My access
   zh-TW: 我的存取權
@@ -3471,6 +3486,7 @@ props.my_access:
   ru: "Мой доступ"
   fr: "Mon accès"
   ko: "내 액세스"
+  th: "การเข้าถึงของฉัน"
 props.allow:
   en: Allow
   zh-TW: 允許
@@ -3482,6 +3498,7 @@ props.allow:
   ru: "Разрешить"
   fr: "Autoriser"
   ko: "허용"
+  th: "อนุญาต"
 props.deny:
   en: Deny
   zh-TW: 拒絕
@@ -3493,6 +3510,7 @@ props.deny:
   ru: "Запретить"
   fr: "Refuser"
   ko: "거부"
+  th: "ปฏิเสธ"
 props.inherited:
   en: inherited
   zh-TW: 繼承
@@ -3504,9 +3522,7 @@ props.inherited:
   ru: "унаследовано"
   fr: "hérité"
   ko: "상속됨"
-=======
-  th: "แอตทริบิวต์และความปลอดภัย"
->>>>>>> upstream/main
+  th: "สืบทอด"
 props.apply_inside:
   en: Apply to items inside
   zh-TW: 套用到內含項目
