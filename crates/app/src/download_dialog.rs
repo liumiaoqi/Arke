@@ -298,7 +298,7 @@ const EXPECTED_SHA256: Option<&str> = None;
 
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "independent switches of one dialog: force, no-content-disposition, parallel, init force, require SHA-1, options page shown, appear, leaving"
+    reason = "independent switches of one dialog: force, no-content-disposition, parallel, init force, require SHA-1, source share off, resume off, options page shown, one on/off per Options field, appear, leaving"
 )]
 pub(crate) struct DownloadDialog {
     mode: Mode,
@@ -333,6 +333,16 @@ pub(crate) struct DownloadDialog {
     require_sha1: bool,
     /// `--source-share off`: the old source selection, for comparison or a fallback.
     source_share_off: bool,
+    /// Whether each Options field is passed: its text can stay while it is off.
+    proxy_on: bool,
+    retry_on: bool,
+    concurrency_on: bool,
+    piece_conns_on: bool,
+    timeout_on: bool,
+    max_speed_on: bool,
+    config_on: bool,
+    source_probe_threshold_on: bool,
+    source_cooldown_on: bool,
     /// `--resume off`: the script starts over instead of resuming.
     resume_off: bool,
     /// The fields of the "Options" page are shown instead of the mode's.
@@ -459,6 +469,15 @@ impl DownloadDialog {
             init_force: false,
             require_sha1: false,
             source_share_off: false,
+            proxy_on: false,
+            retry_on: false,
+            concurrency_on: false,
+            piece_conns_on: false,
+            timeout_on: false,
+            max_speed_on: false,
+            config_on: false,
+            source_probe_threshold_on: false,
+            source_cooldown_on: false,
             resume_off: false,
             show_options: false,
             queue: VecDeque::new(),
@@ -617,21 +636,26 @@ impl DownloadDialog {
     fn advanced_args(&self, cx: &Context<Self>) -> Vec<String> {
         let text = |input: &Entity<TextInput>| input.read(cx).text().trim().to_owned();
         let mut args = Vec::new();
-        for (flag, value) in [
-            ("--proxy", text(&self.proxy)),
-            ("--retry", text(&self.retry)),
-            ("--concurrency", text(&self.concurrency)),
-            ("--piece-conns", text(&self.piece_conns)),
-            ("--timeout", text(&self.timeout)),
-            ("--max-speed", text(&self.max_speed)),
-            ("--config", text(&self.config)),
+        for (on, flag, value) in [
+            (self.proxy_on, "--proxy", text(&self.proxy)),
+            (self.retry_on, "--retry", text(&self.retry)),
+            (self.concurrency_on, "--concurrency", text(&self.concurrency)),
+            (self.piece_conns_on, "--piece-conns", text(&self.piece_conns)),
+            (self.timeout_on, "--timeout", text(&self.timeout)),
+            (self.max_speed_on, "--max-speed", text(&self.max_speed)),
+            (self.config_on, "--config", text(&self.config)),
             (
+                self.source_probe_threshold_on,
                 "--source-probe-threshold",
                 text(&self.source_probe_threshold),
             ),
-            ("--source-cooldown-secs", text(&self.source_cooldown_secs)),
+            (
+                self.source_cooldown_on,
+                "--source-cooldown-secs",
+                text(&self.source_cooldown_secs),
+            ),
         ] {
-            if !value.is_empty() {
+            if on && !value.is_empty() {
                 args.push(flag.to_owned());
                 args.push(value);
             }
@@ -1067,6 +1091,10 @@ impl DownloadDialog {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one row per Options field, read as the form it draws"
+    )]
     fn render_options(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         let require = this.clone();
@@ -1076,47 +1104,94 @@ impl DownloadDialog {
             .flex_col()
             .gap(theme::s_8())
             .child(pair(
-                labelled(t!("download.proxy").into_owned(), &self.proxy, window, cx),
-                labelled(t!("download.config").into_owned(), &self.config, window, cx),
+                option_field(
+                    "download-proxy-on",
+                    t!("download.proxy").into_owned(),
+                    self.proxy_on,
+                    &self.proxy,
+                    window,
+                    cx,
+                    |this, on| this.proxy_on = on,
+                ),
+                option_field(
+                    "download-config-on",
+                    t!("download.config").into_owned(),
+                    self.config_on,
+                    &self.config,
+                    window,
+                    cx,
+                    |this, on| this.config_on = on,
+                ),
             ))
             .child(pair(
-                labelled(t!("download.retry").into_owned(), &self.retry, window, cx),
-                labelled(t!("download.timeout").into_owned(), &self.timeout, window, cx),
+                option_field(
+                    "download-retry-on",
+                    t!("download.retry").into_owned(),
+                    self.retry_on,
+                    &self.retry,
+                    window,
+                    cx,
+                    |this, on| this.retry_on = on,
+                ),
+                option_field(
+                    "download-timeout-on",
+                    t!("download.timeout").into_owned(),
+                    self.timeout_on,
+                    &self.timeout,
+                    window,
+                    cx,
+                    |this, on| this.timeout_on = on,
+                ),
             ))
             .child(pair(
-                labelled(
+                option_field(
+                    "download-concurrency-on",
                     t!("download.concurrency").into_owned(),
+                    self.concurrency_on,
                     &self.concurrency,
                     window,
                     cx,
+                    |this, on| this.concurrency_on = on,
                 ),
-                labelled(
+                option_field(
+                    "download-piece-conns-on",
                     t!("download.piece_conns").into_owned(),
+                    self.piece_conns_on,
                     &self.piece_conns,
                     window,
                     cx,
+                    |this, on| this.piece_conns_on = on,
                 ),
             ))
             .child(pair(
-                labelled(
+                option_field(
+                    "download-max-speed-on",
                     t!("download.max_speed").into_owned(),
+                    self.max_speed_on,
                     &self.max_speed,
                     window,
                     cx,
+                    |this, on| this.max_speed_on = on,
                 ),
-                labelled(
+                option_field(
+                    "download-source-probe-threshold-on",
                     t!("download.source_probe_threshold").into_owned(),
+                    self.source_probe_threshold_on,
                     &self.source_probe_threshold,
                     window,
                     cx,
+                    |this, on| this.source_probe_threshold_on = on,
                 ),
             ))
             .child(pair(
-                labelled(
+                option_field(
+                    "download-source-cooldown-on",
                     t!("download.source_cooldown").into_owned(),
+                    self.source_cooldown_on,
                     &self.source_cooldown_secs,
                     window,
                     cx,
+                    |this, on| this.source_cooldown_on = on,
                 ),
                 div(),
             ))
@@ -1291,6 +1366,30 @@ fn labelled(text: String, input: &Entity<TextInput>, window: &Window, cx: &App) 
         .flex_col()
         .gap(theme::s_4())
         .child(label(text))
+        .child(field(input, window, cx))
+}
+
+/// A field with a switch: its text stays while off, and only an on, filled field is passed.
+fn option_field(
+    id: &'static str,
+    text: String,
+    on: bool,
+    input: &Entity<TextInput>,
+    window: &Window,
+    cx: &mut Context<DownloadDialog>,
+    set: fn(&mut DownloadDialog, bool),
+) -> impl IntoElement + use<> {
+    let this = cx.entity();
+    div()
+        .flex()
+        .flex_col()
+        .gap(theme::s_4())
+        .child(checkbox(id, text, on, move |want, cx| {
+            this.update(cx, |this, cx| {
+                set(this, want);
+                cx.notify();
+            });
+        }))
         .child(field(input, window, cx))
 }
 
