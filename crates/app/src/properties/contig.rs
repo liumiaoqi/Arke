@@ -58,13 +58,29 @@ pub(crate) fn read(path: &Path) -> ContigState {
         .map(str::trim)
         .filter(|line| line.to_lowercase().contains("fragment"))
         .take(SHOWN)
-        .map(clip)
+        .map(|line| clip(&clean(line)))
         .collect();
     if lines.is_empty() {
         ContigState::Unavailable
     } else {
         ContigState::Ready(lines)
     }
+}
+
+/// Control characters out (carriage returns made Contig's rows draw over each other) and
+/// whitespace runs collapsed.
+fn clean(line: &str) -> String {
+    let mut out = String::new();
+    for c in line.chars() {
+        if c.is_control() {
+            if !out.ends_with(' ') {
+                out.push(' ');
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out.trim().to_owned()
 }
 
 /// At most [`CLIP`] characters, the rest marked.

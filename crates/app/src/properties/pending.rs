@@ -54,12 +54,9 @@ pub(crate) fn read() -> PendingState {
     let lines: Vec<String> = text
         .lines()
         .map(str::trim)
-        .filter(|line| {
-            !line.is_empty()
-                && !line.starts_with("PendMoves")
-                && !line.starts_with("Copyright")
-                && !line.starts_with("Sysinternals")
-        })
+        // A real operation names a path; the tool's own error lines (it needs administrator
+        // rights to read some) have none, and would read as pending work that isn't.
+        .filter(|line| line.contains(":\\"))
         .take(SHOWN)
         .map(clip)
         .collect();
