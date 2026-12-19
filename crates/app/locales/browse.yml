@@ -4595,6 +4595,38 @@ props.streams:
   it: Alternate streams
   pl: Alternate streams
   uk: Alternate streams
+props.strings:
+  en: Strings
+  zh-TW: 字串
+  zh-CN: 字符串
+  de: Zeichenketten
+  es: Cadenas
+  pt-BR: Strings
+  ja: 文字列
+  ru: "Строки"
+  fr: "Chaînes"
+  ko: "문자열"
+  th: Strings
+  vi: Strings
+  it: Strings
+  pl: Strings
+  uk: Strings
+props.strings_more:
+  en: "%{count} runs, the first ones shown"
+  zh-TW: "共 %{count} 段，只顯示前幾段"
+  zh-CN: "共 %{count} 段，只显示前几段"
+  de: "%{count} Treffer, die ersten gezeigt"
+  es: "%{count} cadenas, se muestran las primeras"
+  pt-BR: "%{count} ocorrências, as primeiras exibidas"
+  ja: "%{count} 件、先頭のみ表示"
+  ru: "Всего %{count}, показаны первые"
+  fr: "%{count} occurrences, les premières affichées"
+  ko: "%{count}개, 처음 몇 개만 표시"
+  th: "%{count} runs, the first ones shown"
+  vi: "%{count} runs, the first ones shown"
+  it: "%{count} runs, the first ones shown"
+  pl: "%{count} runs, the first ones shown"
+  uk: "%{count} runs, the first ones shown"
 props.none:
   en: None
   zh-TW: 無

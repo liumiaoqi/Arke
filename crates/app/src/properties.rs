@@ -47,6 +47,7 @@ mod read;
 mod rename;
 mod sigcheck;
 mod streams;
+mod strings;
 mod text;
 mod view;
 mod window;
@@ -57,6 +58,7 @@ use handles::HandlesState;
 use read::read_items;
 use sigcheck::SignatureState;
 use streams::StreamsState;
+use strings::StringsState;
 
 pub(crate) use read::on_disk_of;
 pub(crate) use window::open;
@@ -192,6 +194,7 @@ enum Msg {
     Signature(SignatureState),
     Handles(HandlesState),
     Streams(StreamsState),
+    Strings(StringsState),
     Unblocked(Result<(), String>),
     /// Reading this drive's file table took this long (ms): remembered for the next count.
     TableTime(String, crate::settings::TableTime),
@@ -228,6 +231,8 @@ pub(crate) struct Properties {
     handles: HandlesState,
     /// The Streams card: Streams' read of one item.
     streams: StreamsState,
+    /// The Strings card: Strings' read of one file.
+    strings: StringsState,
     /// The checksum row's control (Calculate, Cancel, Copy): one handle, so the keyboard stays
     /// on the row as they replace each other (#795).
     hash_focus: FocusHandle,
@@ -371,6 +376,7 @@ impl Properties {
             signature: SignatureState::default(),
             handles: HandlesState::default(),
             streams: StreamsState::default(),
+            strings: StringsState::default(),
             hash_focus: cx.focus_handle(),
             recursive: false,
             tx,
@@ -447,6 +453,11 @@ impl Properties {
                 spawn_thread("properties-handles", move || {
                     let _ = handle_tx.send(Msg::Handles(HandlesState::Loading));
                     let _ = handle_tx.send(Msg::Handles(handles::read(&handle_path)));
+                });
+                let (strings_path, strings_tx) = (path.clone(), tx.clone());
+                spawn_thread("properties-strings", move || {
+                    let _ = strings_tx.send(Msg::Strings(StringsState::Loading));
+                    let _ = strings_tx.send(Msg::Strings(strings::read(&strings_path)));
                 });
             }
         }
@@ -541,6 +552,7 @@ impl Properties {
             Msg::Signature(state) => self.signature = state,
             Msg::Handles(state) => self.handles = state,
             Msg::Streams(state) => self.streams = state,
+            Msg::Strings(state) => self.strings = state,
             Msg::Unblocked(result) => match result {
                 Ok(()) => {
                     self.unblock_error = None;

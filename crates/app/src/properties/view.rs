@@ -442,6 +442,7 @@ impl Render for Properties {
             right.extend(self.handles_card(cx));
             right.extend(self.streams_card());
             left.extend(self.signature_card());
+            left.extend(self.strings_card());
             for (card, to_left) in [(space, space_left), (security, security_left)] {
                 if to_left {
                     left.extend(card);

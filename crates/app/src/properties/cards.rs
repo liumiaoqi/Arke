@@ -13,6 +13,7 @@ use super::acl::AclState;
 use super::handles::HandlesState;
 use super::sigcheck::SignatureState;
 use super::streams::StreamsState;
+use super::strings::StringsState;
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -830,6 +831,53 @@ impl Properties {
                 .collect()
         };
         Some(card(Icon::Settings, t!("props.streams").into_owned(), rows))
+    }
+
+    /// The Strings card: printable runs in a file, the first few and how many there were.
+    pub(super) fn strings_card(&self) -> Option<(AnyElement, f32)> {
+        let (rows, title) = match &self.strings {
+            StringsState::Loading => (
+                vec![none_row(
+                    "props-strings-reading",
+                    t!("props.reading").into_owned().into(),
+                )],
+                t!("props.strings").into_owned(),
+            ),
+            StringsState::Ready(info) if info.lines.is_empty() => (
+                vec![none_row(
+                    "props-strings-none",
+                    t!("props.none").into_owned().into(),
+                )],
+                t!("props.strings").into_owned(),
+            ),
+            StringsState::Ready(info) => {
+                let mut rows: Vec<CardRow> = info
+                    .lines
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, line)| {
+                        field(
+                            String::new(),
+                            text_value_at(("props-string", ix), line.clone()),
+                            ROW_H,
+                        )
+                    })
+                    .collect();
+                if info.truncated || info.total > info.lines.len() {
+                    rows.push(field(
+                        String::new(),
+                        text_value(
+                            "props-strings-more",
+                            t!("props.strings_more", count = info.total).into_owned(),
+                        ),
+                        ROW_H,
+                    ));
+                }
+                (rows, format!("{} ({})", t!("props.strings"), info.total))
+            }
+            StringsState::Idle | StringsState::Unavailable => return None,
+        };
+        Some(card(Icon::Settings, title, rows))
     }
 
     #[expect(
