@@ -451,12 +451,7 @@ impl Properties {
             });
             return;
         }
-        // System-wide: the pending moves are the same for every item.
-        let pending_tx = tx.clone();
-        spawn_thread("properties-pending", move || {
-            let _ = pending_tx.send(Msg::Pending(PendingState::Loading));
-            let _ = pending_tx.send(Msg::Pending(pending::read()));
-        });
+
         // One item only: an ACL of several items would need a meaning for "the" owner.
         if let [(path, is_folder)] = self.targets.as_slice() {
             let (acl_path, acl_tx) = (path.clone(), tx.clone());
@@ -494,6 +489,11 @@ impl Properties {
                 spawn_thread("properties-contig", move || {
                     let _ = contig_tx.send(Msg::Contig(ContigState::Loading));
                     let _ = contig_tx.send(Msg::Contig(contig::read(&contig_path)));
+                });
+                let (pending_path, pending_tx) = (path.clone(), tx.clone());
+                spawn_thread("properties-pending", move || {
+                    let _ = pending_tx.send(Msg::Pending(PendingState::Loading));
+                    let _ = pending_tx.send(Msg::Pending(pending::read(&pending_path)));
                 });
             }
         }
@@ -708,6 +708,7 @@ impl InfoRow {
         }
     }
 }
+
 
 
 

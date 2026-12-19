@@ -6,7 +6,7 @@
 //! up on `PATH`. PendMoves lists them for the whole system, not per item, and mixes single-byte
 //! text and UTF-16LE, so [`decode_mixed`] reads it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::text::decode_mixed;
@@ -32,8 +32,9 @@ pub(crate) enum PendingState {
     Unavailable,
 }
 
-/// Reads the system's pending operations, off the UI thread.
-pub(crate) fn read() -> PendingState {
+/// Reads the system's pending operations and keeps those that name `path` (or a folder above
+/// or below it), off the UI thread.
+pub(crate) fn read(path: &Path) -> PendingState {
     let Some(exe) = pendmoves_exe() else {
         return PendingState::Unavailable;
     };
@@ -51,16 +52,28 @@ pub(crate) fn read() -> PendingState {
         return PendingState::Unavailable;
     };
     let text = decode_mixed(&out.stdout);
+    let wanted = path.to_string_lossy().to_lowercase();
+    let wanted = wanted.trim_end_matches('\\').to_owned();
     let lines: Vec<String> = text
         .lines()
         .map(str::trim)
-        // A real operation names a path; the tool's own error lines (it needs administrator
-        // rights to read some) have none, and would read as pending work that isn't.
-        .filter(|line| line.contains(":\\"))
+        .filter_map(entry_path)
+        .filter(|entry| {
+            entry == &wanted
+                || entry.starts_with(&format!("{wanted}\\"))
+                || wanted.starts_with(&format!("{entry}\\"))
+        })
         .take(SHOWN)
-        .map(clip)
+        .map(|entry| clip(&entry))
         .collect();
     PendingState::Ready(lines)
+}
+
+/// The path of a line like `*1\??\C:\Users\...`, lower case.
+fn entry_path(line: &str) -> Option<String> {
+    let at = line.find(":\\")?;
+    let drive = line[..at].rfind(|c: char| !c.is_ascii_alphabetic())?;
+    Some(line[drive + 1..].to_lowercase())
 }
 
 /// At most [`CLIP`] characters, the rest marked.
@@ -71,6 +84,20 @@ fn clip(line: &str) -> String {
     let mut out: String = line.chars().take(CLIP).collect();
     out.push('…');
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entry_paths_strip_the_nt_prefix() {
+        assert_eq!(
+            entry_path(r"*1\??\C:\Users\a\b.tmp").as_deref(),
+            Some(r"c:\users\a\b.tmp")
+        );
+        assert_eq!(entry_path("文件名、目录名或卷标语法不正确。"), None);
+    }
 }
 
 /// `PENDMOVES_EXE`, else PendMoves in `SYSINTERNALS_DIR`, else the first one on `PATH`.
