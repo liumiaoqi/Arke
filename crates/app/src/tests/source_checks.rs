@@ -371,6 +371,8 @@ const STAYS_LOCAL: &[&str] = &[
     "properties/cards.rs streams_card",
     "properties/cards.rs strings_card",
     "properties/cards.rs links_card",
+    "properties/cards.rs contig_card",
+    "properties/cards.rs pending_card",
     // Navigation rows at the sidebar's foot (Home, Settings): a sidebar row's look, with the
     // current place's selection.
     "workspace/home_page.rs render_home_button",

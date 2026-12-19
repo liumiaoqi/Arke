@@ -444,6 +444,8 @@ impl Render for Properties {
             left.extend(self.signature_card());
             left.extend(self.strings_card());
             left.extend(self.links_card());
+            left.extend(self.contig_card());
+            left.extend(self.pending_card());
             for (card, to_left) in [(space, space_left), (security, security_left)] {
                 if to_left {
                     left.extend(card);
@@ -592,4 +594,5 @@ mod tests {
         assert_eq!(balanced_sides(200., 180., None, None), (false, false));
     }
 }
+
 

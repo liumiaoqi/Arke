@@ -4659,6 +4659,38 @@ props.hardlinks:
   it: "%{count} other hard links"
   pl: "%{count} other hard links"
   uk: "%{count} other hard links"
+props.contig:
+  en: Fragmentation
+  zh-TW: 碎片
+  zh-CN: 碎片
+  de: Fragmentierung
+  es: Fragmentación
+  pt-BR: Fragmentação
+  ja: 断片化
+  ru: "Фрагментация"
+  fr: "Fragmentation"
+  ko: "단편화"
+  th: Fragmentation
+  vi: Fragmentation
+  it: Fragmentation
+  pl: Fragmentation
+  uk: Fragmentation
+props.pending_moves:
+  en: Pending moves
+  zh-TW: 待執行的移動
+  zh-CN: 待执行的移动
+  de: Ausstehende Verschiebungen
+  es: Movimientos pendientes
+  pt-BR: Movimentações pendentes
+  ja: 保留中の移動
+  ru: "Отложенные перемещения"
+  fr: "Déplacements en attente"
+  ko: "대기 중인 이동"
+  th: Pending moves
+  vi: Pending moves
+  it: Pending moves
+  pl: Pending moves
+  uk: Pending moves
 props.none:
   en: None
   zh-TW: 無

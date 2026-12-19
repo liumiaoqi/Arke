@@ -10,8 +10,10 @@ use gpui::{
 use rust_i18n::t;
 
 use super::acl::AclState;
+use super::contig::ContigState;
 use super::handles::HandlesState;
 use super::links::LinksState;
+use super::pending::PendingState;
 use super::sigcheck::SignatureState;
 use super::streams::StreamsState;
 use super::strings::StringsState;
@@ -834,6 +836,70 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.streams").into_owned(), rows))
     }
 
+    /// The Fragmentation card: the lines Contig printed about fragments.
+    pub(super) fn contig_card(&self) -> Option<(AnyElement, f32)> {
+        let (rows, title) = match &self.contig {
+            ContigState::Loading => (
+                vec![none_row(
+                    "props-contig-reading",
+                    t!("props.reading").into_owned().into(),
+                )],
+                t!("props.contig").into_owned(),
+            ),
+            ContigState::Ready(lines) => (
+                lines
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, line)| {
+                        field(
+                            String::new(),
+                            text_value_at(("props-contig-line", ix), line.clone()),
+                            ROW_H,
+                        )
+                    })
+                    .collect(),
+                t!("props.contig").into_owned(),
+            ),
+            ContigState::Idle | ContigState::Unavailable => return None,
+        };
+        Some(card(Icon::Settings, title, rows))
+    }
+
+    /// The Pending moves card: what Windows will move or delete at reboot, system-wide.
+    pub(super) fn pending_card(&self) -> Option<(AnyElement, f32)> {
+        let (rows, title) = match &self.pending {
+            PendingState::Loading => (
+                vec![none_row(
+                    "props-pending-reading",
+                    t!("props.reading").into_owned().into(),
+                )],
+                t!("props.pending_moves").into_owned(),
+            ),
+            PendingState::Ready(lines) if lines.is_empty() => (
+                vec![none_row(
+                    "props-pending-none",
+                    t!("props.none").into_owned().into(),
+                )],
+                t!("props.pending_moves").into_owned(),
+            ),
+            PendingState::Ready(lines) => (
+                lines
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, line)| {
+                        field(
+                            String::new(),
+                            text_value_at(("props-pending-line", ix), line.clone()),
+                            ROW_H,
+                        )
+                    })
+                    .collect(),
+                t!("props.pending_moves").into_owned(),
+            ),
+            PendingState::Idle | PendingState::Unavailable => return None,
+        };
+        Some(card(Icon::Settings, title, rows))
+    }
     /// The Hard links card: other names of the same data.
     pub(super) fn links_card(&self) -> Option<(AnyElement, f32)> {
         let (rows, title) = match &self.links {
@@ -1099,4 +1165,5 @@ impl Properties {
         Some(card(Icon::Sort, t!("props.space").into_owned(), rows))
     }
 }
+
 

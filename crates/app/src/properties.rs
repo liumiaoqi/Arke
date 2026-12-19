@@ -39,11 +39,13 @@ mod acl;
 mod archived;
 mod cards;
 mod commands;
+mod contig;
 mod count;
 mod facts;
 mod handles;
 mod hash;
 mod links;
+mod pending;
 mod read;
 mod rename;
 mod sigcheck;
@@ -54,9 +56,11 @@ mod view;
 mod window;
 
 use acl::AclState;
+use contig::ContigState;
 use count::{Fast, coalesce, count_space, service_profiles, table_reader};
 use handles::HandlesState;
 use links::LinksState;
+use pending::PendingState;
 use read::read_items;
 use sigcheck::SignatureState;
 use streams::StreamsState;
@@ -198,6 +202,8 @@ enum Msg {
     Streams(StreamsState),
     Strings(StringsState),
     Links(LinksState),
+    Contig(ContigState),
+    Pending(PendingState),
     Unblocked(Result<(), String>),
     /// Reading this drive's file table took this long (ms): remembered for the next count.
     TableTime(String, crate::settings::TableTime),
@@ -238,6 +244,10 @@ pub(crate) struct Properties {
     strings: StringsState,
     /// The Hard links card: FindLinks' read of one file.
     links: LinksState,
+    /// The Fragmentation card: Contig's read of one file.
+    contig: ContigState,
+    /// The Pending moves card: PendMoves' system-wide list.
+    pending: PendingState,
     /// The checksum row's control (Calculate, Cancel, Copy): one handle, so the keyboard stays
     /// on the row as they replace each other (#795).
     hash_focus: FocusHandle,
@@ -383,6 +393,8 @@ impl Properties {
             streams: StreamsState::default(),
             strings: StringsState::default(),
             links: LinksState::default(),
+            contig: ContigState::default(),
+            pending: PendingState::default(),
             hash_focus: cx.focus_handle(),
             recursive: false,
             tx,
@@ -439,6 +451,12 @@ impl Properties {
             });
             return;
         }
+        // System-wide: the pending moves are the same for every item.
+        let pending_tx = tx.clone();
+        spawn_thread("properties-pending", move || {
+            let _ = pending_tx.send(Msg::Pending(PendingState::Loading));
+            let _ = pending_tx.send(Msg::Pending(pending::read()));
+        });
         // One item only: an ACL of several items would need a meaning for "the" owner.
         if let [(path, is_folder)] = self.targets.as_slice() {
             let (acl_path, acl_tx) = (path.clone(), tx.clone());
@@ -449,17 +467,19 @@ impl Properties {
             spawn_thread("properties-streams", move || {
                 let _ = stream_tx.send(Msg::Streams(streams::read(&stream_path)));
             });
-            // Sigcheck reads a file, not a folder.
+            // A folder too: the Restart Manager says which program holds it (as a working
+            // directory or open handle) as safely as it does for a file.
+            let (handle_path, handle_tx) = (path.clone(), tx.clone());
+            spawn_thread("properties-handles", move || {
+                let _ = handle_tx.send(Msg::Handles(HandlesState::Loading));
+                let _ = handle_tx.send(Msg::Handles(handles::read(&handle_path)));
+            });            // Sigcheck reads a file, not a folder.
             if !*is_folder {
                 let (sig_path, sig_tx) = (path.clone(), tx.clone());
                 spawn_thread("properties-signature", move || {
                     let _ = sig_tx.send(Msg::Signature(sigcheck::read(&sig_path)));
                 });
-                let (handle_path, handle_tx) = (path.clone(), tx.clone());
-                spawn_thread("properties-handles", move || {
-                    let _ = handle_tx.send(Msg::Handles(HandlesState::Loading));
-                    let _ = handle_tx.send(Msg::Handles(handles::read(&handle_path)));
-                });
+
                 let (strings_path, strings_tx) = (path.clone(), tx.clone());
                 spawn_thread("properties-strings", move || {
                     let _ = strings_tx.send(Msg::Strings(StringsState::Loading));
@@ -469,6 +489,11 @@ impl Properties {
                 spawn_thread("properties-links", move || {
                     let _ = links_tx.send(Msg::Links(LinksState::Loading));
                     let _ = links_tx.send(Msg::Links(links::read(&links_path)));
+                });
+                let (contig_path, contig_tx) = (path.clone(), tx.clone());
+                spawn_thread("properties-contig", move || {
+                    let _ = contig_tx.send(Msg::Contig(ContigState::Loading));
+                    let _ = contig_tx.send(Msg::Contig(contig::read(&contig_path)));
                 });
             }
         }
@@ -565,6 +590,8 @@ impl Properties {
             Msg::Streams(state) => self.streams = state,
             Msg::Strings(state) => self.strings = state,
             Msg::Links(state) => self.links = state,
+            Msg::Contig(state) => self.contig = state,
+            Msg::Pending(state) => self.pending = state,
             Msg::Unblocked(result) => match result {
                 Ok(()) => {
                     self.unblock_error = None;
@@ -681,4 +708,6 @@ impl InfoRow {
         }
     }
 }
+
+
 
