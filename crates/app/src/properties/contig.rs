@@ -37,6 +37,9 @@ pub(crate) fn read(path: &Path) -> ContigState {
     };
     let mut command = Command::new(&exe);
     command
+        // -a: analyze only. Without it Contig defragments the file, which a Properties view
+        // must not do (and is slow on a USB disk).
+        .args(["-accepteula", "-a", "-nobanner"])
         .arg(path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

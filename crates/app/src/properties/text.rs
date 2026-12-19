@@ -14,44 +14,48 @@ pub(super) fn decode(bytes: &[u8]) -> String {
     }
 }
 
-/// Whether a UTF-16LE run can start at `i`: a printable byte followed by its NUL.
-fn utf16_start(bytes: &[u8], i: usize) -> bool {
-    i + 1 < bytes.len()
-        && bytes[i + 1] == 0
-        && (bytes[i] == b' '
-            || bytes[i] == b'\t'
-            || bytes[i] == b'\r'
-            || bytes[i] == b'\n'
-            || bytes[i].is_ascii_graphic())
+/// Decodes a stream that mixes single-byte text and UTF-16LE, as Contig and PendMoves write
+/// it: the prefix is ASCII, the rest UTF-16LE. The split is the first NUL-aligned text pair,
+/// in either byte order (an odd prefix shifts it), and everything after it is read as UTF-16LE
+/// so a CJK line doesn't end the run.
+pub(super) fn decode_mixed(bytes: &[u8]) -> String {
+    let mut split = None;
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i + 1] == 0 && is_text_byte(bytes[i]) {
+            split = Some(i);
+            break;
+        }
+        if bytes[i] == 0 && is_text_byte(bytes[i + 1]) {
+            split = Some(i + 1);
+            break;
+        }
+        i += 1;
+    }
+    let Some(split) = split else {
+        return String::from_utf8_lossy(bytes).into_owned();
+    };
+    let mut out = String::new();
+    for &byte in &bytes[..split] {
+        out.push(byte as char);
+    }
+    let units: Vec<u16> = bytes[split..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .collect();
+    out.push_str(&String::from_utf16_lossy(&units));
+    out
 }
 
-/// Decodes a stream that mixes single-byte text and UTF-16LE, as Contig and PendMoves write
-/// it: a UTF-16 run starts at a printable byte followed by a NUL and lasts to the end of its
-/// line, or on while the next line starts the same way. Everything else is taken as ASCII.
-pub(super) fn decode_mixed(bytes: &[u8]) -> String {
-    let mut out = String::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        if utf16_start(bytes, i) {
-            let mut units = Vec::new();
-            loop {
-                if i + 1 >= bytes.len() {
-                    break;
-                }
-                let unit = u16::from_le_bytes([bytes[i], bytes[i + 1]]);
-                units.push(unit);
-                i += 2;
-                if unit == u16::from(b'\n') && !utf16_start(bytes, i) {
-                    break;
-                }
-            }
-            out.push_str(&String::from_utf16_lossy(&units));
-        } else {
-            out.push(bytes[i] as char);
-            i += 1;
-        }
-    }
-    out
+/// A byte that can start text: printable ASCII, a space, or a line break.
+fn is_text_byte(byte: u8) -> bool {
+    byte == b' '
+        || byte == b'\t'
+        || byte == b'\r'
+        || byte == b'\n'
+        || byte.is_ascii_graphic()
 }
 
 #[cfg(test)]
@@ -68,13 +72,15 @@ mod tests {
 
     #[test]
     fn decodes_mixed_ansi_and_utf16() {
-        // Contig and PendMoves write an ANSI banner and UTF-16 prose.
-        let mut bytes = b"Banner v1.0\r\n".to_vec();
-        let body = "Summary: 1 file\r\nDone.\r\n";
+        // Contig and PendMoves write an ANSI banner and UTF-16 prose, here with an odd
+        // prefix and a CJK line, which used to end the UTF-16 run.
+        let mut bytes = b"Banner v1.0\n".to_vec();
+        let body = "Summary: 1 file\r\n路径: C:\\下载\\文件.zip\r\nDone.\r\n";
         bytes.extend(body.encode_utf16().flat_map(u16::to_le_bytes));
         let text = decode_mixed(&bytes);
         assert!(text.contains("Banner v1.0"), "{text:?}");
         assert!(text.contains("Summary: 1 file"), "{text:?}");
+        assert!(text.contains("路径: C:\\下载\\文件.zip"), "{text:?}");
         assert!(text.contains("Done."), "{text:?}");
     }
 }
