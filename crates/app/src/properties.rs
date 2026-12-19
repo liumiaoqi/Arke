@@ -43,6 +43,7 @@ mod count;
 mod facts;
 mod handles;
 mod hash;
+mod links;
 mod read;
 mod rename;
 mod sigcheck;
@@ -55,6 +56,7 @@ mod window;
 use acl::AclState;
 use count::{Fast, coalesce, count_space, service_profiles, table_reader};
 use handles::HandlesState;
+use links::LinksState;
 use read::read_items;
 use sigcheck::SignatureState;
 use streams::StreamsState;
@@ -195,6 +197,7 @@ enum Msg {
     Handles(HandlesState),
     Streams(StreamsState),
     Strings(StringsState),
+    Links(LinksState),
     Unblocked(Result<(), String>),
     /// Reading this drive's file table took this long (ms): remembered for the next count.
     TableTime(String, crate::settings::TableTime),
@@ -233,6 +236,8 @@ pub(crate) struct Properties {
     streams: StreamsState,
     /// The Strings card: Strings' read of one file.
     strings: StringsState,
+    /// The Hard links card: FindLinks' read of one file.
+    links: LinksState,
     /// The checksum row's control (Calculate, Cancel, Copy): one handle, so the keyboard stays
     /// on the row as they replace each other (#795).
     hash_focus: FocusHandle,
@@ -377,6 +382,7 @@ impl Properties {
             handles: HandlesState::default(),
             streams: StreamsState::default(),
             strings: StringsState::default(),
+            links: LinksState::default(),
             hash_focus: cx.focus_handle(),
             recursive: false,
             tx,
@@ -458,6 +464,11 @@ impl Properties {
                 spawn_thread("properties-strings", move || {
                     let _ = strings_tx.send(Msg::Strings(StringsState::Loading));
                     let _ = strings_tx.send(Msg::Strings(strings::read(&strings_path)));
+                });
+                let (links_path, links_tx) = (path.clone(), tx.clone());
+                spawn_thread("properties-links", move || {
+                    let _ = links_tx.send(Msg::Links(LinksState::Loading));
+                    let _ = links_tx.send(Msg::Links(links::read(&links_path)));
                 });
             }
         }
@@ -553,6 +564,7 @@ impl Properties {
             Msg::Handles(state) => self.handles = state,
             Msg::Streams(state) => self.streams = state,
             Msg::Strings(state) => self.strings = state,
+            Msg::Links(state) => self.links = state,
             Msg::Unblocked(result) => match result {
                 Ok(()) => {
                     self.unblock_error = None;
@@ -669,3 +681,4 @@ impl InfoRow {
         }
     }
 }
+

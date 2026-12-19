@@ -11,6 +11,7 @@ use rust_i18n::t;
 
 use super::acl::AclState;
 use super::handles::HandlesState;
+use super::links::LinksState;
 use super::sigcheck::SignatureState;
 use super::streams::StreamsState;
 use super::strings::StringsState;
@@ -833,6 +834,38 @@ impl Properties {
         Some(card(Icon::Settings, t!("props.streams").into_owned(), rows))
     }
 
+    /// The Hard links card: other names of the same data.
+    pub(super) fn links_card(&self) -> Option<(AnyElement, f32)> {
+        let (rows, title) = match &self.links {
+            LinksState::Loading => (
+                vec![none_row(
+                    "props-links-reading",
+                    t!("props.reading").into_owned().into(),
+                )],
+                t!("props.links").into_owned(),
+            ),
+            LinksState::Ready(info) => {
+                let mut rows = vec![field(
+                    String::new(),
+                    text_value(
+                        "props-links-count",
+                        t!("props.hardlinks", count = info.links).into_owned(),
+                    ),
+                    ROW_H,
+                )];
+                rows.extend(info.paths.iter().take(5).enumerate().map(|(ix, path)| {
+                    field(
+                        String::new(),
+                        text_value_at(("props-link-path", ix), path.clone()),
+                        ROW_H,
+                    )
+                }));
+                (rows, t!("props.links").into_owned())
+            }
+            LinksState::Idle | LinksState::Unavailable => return None,
+        };
+        Some(card(Icon::Settings, title, rows))
+    }
     /// The Strings card: printable runs in a file, the first few and how many there were.
     pub(super) fn strings_card(&self) -> Option<(AnyElement, f32)> {
         let (rows, title) = match &self.strings {
@@ -1066,3 +1099,4 @@ impl Properties {
         Some(card(Icon::Sort, t!("props.space").into_owned(), rows))
     }
 }
+

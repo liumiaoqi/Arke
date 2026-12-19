@@ -4627,6 +4627,38 @@ props.strings_more:
   it: "%{count} runs, the first ones shown"
   pl: "%{count} runs, the first ones shown"
   uk: "%{count} runs, the first ones shown"
+props.links:
+  en: Hard links
+  zh-TW: 硬連結
+  zh-CN: 硬链接
+  de: Harte Links
+  es: Enlaces duros
+  pt-BR: Links físicos
+  ja: ハードリンク
+  ru: "Жёсткие ссылки"
+  fr: "Liens physiques"
+  ko: "하드 링크"
+  th: Hard links
+  vi: Hard links
+  it: Hard links
+  pl: Hard links
+  uk: Hard links
+props.hardlinks:
+  en: "%{count} other hard links"
+  zh-TW: "另有 %{count} 個硬連結"
+  zh-CN: "另有 %{count} 个硬链接"
+  de: "%{count} weitere harte Links"
+  es: "%{count} enlaces duros más"
+  pt-BR: "%{count} outros links físicos"
+  ja: "他に %{count} 個のハードリンク"
+  ru: "Ещё жёстких ссылок: %{count}"
+  fr: "%{count} autres liens physiques"
+  ko: "다른 하드 링크 %{count}개"
+  th: "%{count} other hard links"
+  vi: "%{count} other hard links"
+  it: "%{count} other hard links"
+  pl: "%{count} other hard links"
+  uk: "%{count} other hard links"
 props.none:
   en: None
   zh-TW: 無
