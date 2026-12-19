@@ -4,8 +4,9 @@
 //! once picked there.
 //!
 //! A folder never set takes what the nearest folder above it set (#905): its view and sort from
-//! the nearest remembered one, and each of grouping, folder order and columns from the nearest
-//! one that has it. A folder set later above it reaches it the next time it opens.
+//! the nearest remembered one, and each of folder order and columns from the nearest one that has
+//! it. Not its grouping: that is the folder's own, or else the default in Settings (#478). A
+//! folder set later above it reaches it the next time it opens.
 //!
 //! Stored in its own file, `%APPDATA%\Arke\folder_views.json`, next to `settings.json` rather than
 //! inside it:
@@ -59,7 +60,8 @@ pub(crate) struct FolderView {
 }
 
 /// What a folder may set beyond its view and sort; `None` where it hasn't, which takes the
-/// nearest folder above that has (see [`FolderViews::resolve`]), or else the settings.
+/// nearest folder above that has (see [`FolderViews::resolve`]), or else the settings. The
+/// grouping is the exception: it never comes from a folder above.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Picked {
     /// How its list is grouped (#402, #478, #995).
@@ -71,16 +73,16 @@ pub(crate) struct Picked {
 }
 
 impl Picked {
-    /// What this lacks, from `farther`, a folder further up.
+    /// What this lacks, from `farther`, a folder further up. Not the grouping: that stays the
+    /// folder's own (#478).
     fn fill_from(&mut self, farther: &Self) {
-        self.group = self.group.or(farther.group);
         self.folders = self.folders.or(farther.folders);
         self.columns = self.columns.or(farther.columns);
     }
 
     /// Nothing is left to take from further up.
     const fn complete(&self) -> bool {
-        self.group.is_some() && self.folders.is_some() && self.columns.is_some()
+        self.folders.is_some() && self.columns.is_some()
     }
 }
 
@@ -92,8 +94,15 @@ pub(crate) struct Resolved {
     pub(crate) view: FolderView,
     /// `view` is the folder's own.
     pub(crate) own: bool,
-    /// Grouping, folder order and columns, each from the nearest folder that set it.
+    /// Folder order and columns, each from the nearest folder that set it; the grouping only
+    /// when this folder set it.
     pub(crate) picked: Picked,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Keys made on this thread, so a test can count the work of the code that makes them.
+    pub(crate) static KEY_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// The key a folder is remembered under. Windows paths are case-insensitive and the same folder
@@ -105,6 +114,8 @@ pub(crate) struct Resolved {
 ///
 /// The file saves each folder's path, not this key, so a change to the key is picked up on load.
 pub(crate) fn folder_key(path: &Path) -> String {
+    #[cfg(test)]
+    KEY_CALLS.with(|calls| calls.set(calls.get() + 1));
     let key = arke_core::path::key(path);
     arke_core::path::key(&arke_core::path::normalize(Path::new(&key)))
 }
@@ -365,8 +376,8 @@ impl FolderViews {
     }
 
     /// How `path` is to be shown: its own remembered view, or the nearest remembered folder's
-    /// above it, with grouping, folder order and columns each from the nearest folder that set
-    /// it (#905). `None` when neither it nor any folder above it is remembered. Counts as a use
+    /// above it, with folder order and columns each from the nearest folder that set it (#905).
+    /// Its grouping is its own only (#478). `None` when neither it nor any folder above it is remembered. Counts as a use
     /// of `path` only. String work over the path's few ancestors; the file system isn't asked.
     pub(crate) fn resolve(&mut self, path: &Path) -> Option<Resolved> {
         let now = self.tick();
@@ -384,10 +395,15 @@ impl FolderViews {
             if let Some(resolved) = found.as_mut() {
                 resolved.picked.fill_from(&slot.view.picked);
             } else {
+                let mut picked = slot.view.picked;
+                if depth != 0 {
+                    // A folder above doesn't group this one (#478).
+                    picked.group = None;
+                }
                 found = Some(Resolved {
                     view: slot.view,
                     own: depth == 0,
-                    picked: slot.view.picked,
+                    picked,
                 });
             }
             if found.as_ref().is_some_and(|r| r.picked.complete()) {
@@ -1000,8 +1016,9 @@ mod tests {
         }
     }
 
-    /// #905: a folder never set takes the nearest remembered folder's view above it, and each of
-    /// grouping, folder order and columns from the nearest folder that set it.
+    /// #905, #478: a folder never set takes the nearest remembered folder's view above it, and
+    /// each of folder order and columns from the nearest folder that set it. Not its grouping:
+    /// that is the folder's own, or else Settings' default.
     #[test]
     #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn folders_take_what_the_nearest_folder_above_set() {
@@ -1018,7 +1035,7 @@ mod tests {
         let deep = views.resolve(Path::new(r"c:\a\b\c\d")).unwrap();
         assert!(!deep.own);
         assert_eq!(deep.view, middle, "the nearest remembered folder's view");
-        assert_eq!(deep.picked.group, Some(grouped_by(Some(SortColumn::Type))));
+        assert_eq!(deep.picked.group, None, "the grouping isn't passed down");
         assert_eq!(
             deep.picked.folders,
             Some(FolderOrder::Mixed),
@@ -1029,9 +1046,35 @@ mod tests {
         let own = views.resolve(Path::new(r"C:\a\b")).unwrap();
         assert!(own.own);
         assert_eq!(own.picked.folders, Some(FolderOrder::Mixed));
+        assert_eq!(
+            own.picked.group,
+            Some(grouped_by(Some(SortColumn::Type))),
+            "its own grouping"
+        );
         // Elsewhere: nothing.
         assert_eq!(views.resolve(Path::new(r"D:\a\b")), None);
         assert_eq!(views.resolve(Path::new(r"C:\other")), None);
+    }
+
+    /// #478: a folder that has a view of its own but no grouping isn't grouped by the folder
+    /// above it either: its grouping is Settings' default.
+    #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
+    fn a_folder_without_a_grouping_does_not_take_the_one_above() {
+        let mut views = FolderViews::default();
+        let mut top = fv(ViewMode::Details, SortColumn::Name, true);
+        top.picked.group = Some(grouped_by(None));
+        views.insert(Path::new(r"C:\a"), top);
+        // Its own view and sort, nothing picked about grouping.
+        let child = fv(ViewMode::Icons, SortColumn::Size, false);
+        views.insert(Path::new(r"C:\a\b"), child);
+
+        let own = views.resolve(Path::new(r"C:\a\b")).unwrap();
+        assert!(own.own);
+        assert_eq!(own.picked.group, None);
+        let below = views.resolve(Path::new(r"C:\a\b\c")).unwrap();
+        assert_eq!(below.view, child, "the view is still inherited");
+        assert_eq!(below.picked.group, None);
     }
 
     /// Grouping, folder order and columns survive the file, are left out when not set, and one

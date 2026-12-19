@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, FocusHandle, KeyBinding, Window, div, prelude::*, svg,
+    AnyElement, App, ClickEvent, Context, FocusHandle, KeyBinding, MouseButton, Window, div,
+    prelude::*, svg,
 };
 
 use super::super::{ErrorAction, Explorer};
@@ -182,9 +183,9 @@ impl Explorer {
             .find(|job| Arc::ptr_eq(&job.progress, progress))
             .map(|job| {
                 let pause = job.can_pause().then(|| job.paused());
-                (job.toast_lines(), job.fraction(), pause)
+                (job.toast_lines(), job.fraction(), pause, job.asks())
             });
-        if let Some(((status, pace), fraction, pause)) = job {
+        if let Some(((status, pace), fraction, pause, asks)) = job {
             let cancel = Arc::clone(progress);
             return progress_toast(
                 "toast-ops",
@@ -192,6 +193,7 @@ impl Explorer {
                 t!("toast.op_detail", op = op, detail = status).into_owned(),
                 pace,
                 match (fraction, pause) {
+                    _ if asks => Progress::Waiting,
                     (f, Some(true)) => Progress::Paused(f),
                     (Some(f), _) => Progress::Fraction(f),
                     (None, _) => Progress::Indeterminate,
@@ -419,11 +421,14 @@ impl Explorer {
         if let Some(error) = &self.error {
             let action: Option<(_, Listener)> = self.error_action.as_ref().map(|a| {
                 let label = match a {
-                    ErrorAction::Retry(_) | ErrorAction::RetryOp(_) => t!("toast.retry"),
+                    ErrorAction::Retry(_)
+                    | ErrorAction::RetryOp(_)
+                    | ErrorAction::BrokenDrive(_) => t!("toast.retry"),
                     ErrorAction::Login(_) => t!("toast.login"),
                     ErrorAction::Unlock(_) => t!("toast.unlock"),
                     ErrorAction::OpenDefault(_) => t!("toast.open_default"),
                     ErrorAction::GetAccess { .. } => t!("list.get_access"),
+                    ErrorAction::ArchivePassword(_) => t!("archive_password.title"),
                 };
                 let listener: Listener =
                     Box::new(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -506,6 +511,11 @@ impl Explorer {
                 .flex()
                 .flex_col()
                 .gap(theme::s_8())
+                // The toasts take their presses: what is under them (the list, its sideways scroll
+                // bar) doesn't hear them. The buttons run first, as the stack's listener is the
+                // outermost.
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .children(toasts)
                 .into_any_element(),
         )
@@ -696,6 +706,8 @@ type Listener = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 #[derive(Clone, Copy)]
 enum Progress {
     None,
+    /// Waits for the user's answer, with nothing done yet: an empty track
+    Waiting,
     /// Unknown remaining time: draw a fixed-length segment
     Indeterminate,
     Fraction(f32),
@@ -1041,6 +1053,7 @@ fn toast_body(
         .map(|toast| {
             let bar = match progress {
                 Progress::None => None,
+                Progress::Waiting => Some((0., None, false)),
                 Progress::Indeterminate => Some((0.3, None, false)),
                 Progress::Fraction(f) => Some((f, Some(f), false)),
                 Progress::Paused(f) => Some((f.unwrap_or(0.3), f, true)),

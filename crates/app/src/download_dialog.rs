@@ -165,7 +165,14 @@ impl Hint {
             Some(Self::Access)
         } else if has(&["no space", "disk full", "os error 112"]) {
             Some(Self::Disk)
-        } else if has(&["dns", "timed out", "timeout", "connection", "connect", "tls"]) {
+        } else if has(&[
+            "dns",
+            "timed out",
+            "timeout",
+            "connection",
+            "connect",
+            "tls",
+        ]) {
             Some(Self::Network)
         } else {
             None
@@ -267,15 +274,33 @@ impl Summary {
             t!("download.done").into_owned().into()
         } else {
             let class = self.error_class.as_deref().unwrap_or("?");
-            t!("download.summary_failed", class = class).into_owned().into()
+            t!("download.summary_failed", class = class)
+                .into_owned()
+                .into()
         });
-        lines.push(t!("download.summary_bytes", size = human_bytes(self.bytes)).into_owned().into());
-        lines.push(t!("download.summary_time", seconds = format!("{seconds:.1}")).into_owned().into());
+        lines.push(
+            t!("download.summary_bytes", size = human_bytes(self.bytes))
+                .into_owned()
+                .into(),
+        );
+        lines.push(
+            t!("download.summary_time", seconds = format!("{seconds:.1}"))
+                .into_owned()
+                .into(),
+        );
         if self.retries > 0 {
-            lines.push(t!("download.summary_retries", count = self.retries).into_owned().into());
+            lines.push(
+                t!("download.summary_retries", count = self.retries)
+                    .into_owned()
+                    .into(),
+            );
         }
         if failures > 0 {
-            lines.push(t!("download.summary_sources", count = failures).into_owned().into());
+            lines.push(
+                t!("download.summary_sources", count = failures)
+                    .into_owned()
+                    .into(),
+            );
         }
         lines
     }
@@ -639,8 +664,16 @@ impl DownloadDialog {
         for (on, flag, value) in [
             (self.proxy_on, "--proxy", text(&self.proxy)),
             (self.retry_on, "--retry", text(&self.retry)),
-            (self.concurrency_on, "--concurrency", text(&self.concurrency)),
-            (self.piece_conns_on, "--piece-conns", text(&self.piece_conns)),
+            (
+                self.concurrency_on,
+                "--concurrency",
+                text(&self.concurrency),
+            ),
+            (
+                self.piece_conns_on,
+                "--piece-conns",
+                text(&self.piece_conns),
+            ),
             (self.timeout_on, "--timeout", text(&self.timeout)),
             (self.max_speed_on, "--max-speed", text(&self.max_speed)),
             (self.config_on, "--config", text(&self.config)),
@@ -796,7 +829,10 @@ impl DownloadDialog {
                 {
                     self.tasks.insert(task, progress);
                 } else if !text.is_empty()
-                    && self.lines.last().is_none_or(|last| last.text.as_ref() != text)
+                    && self
+                        .lines
+                        .last()
+                        .is_none_or(|last| last.text.as_ref() != text)
                 {
                     self.lines.push(LogLine {
                         text: text.into(),
@@ -927,7 +963,12 @@ impl DownloadDialog {
                     ))
                     .child(pair(
                         labelled(t!("download.name").into_owned(), &self.name, window, cx),
-                        labelled(t!("download.mirrors").into_owned(), &self.mirrors, window, cx),
+                        labelled(
+                            t!("download.mirrors").into_owned(),
+                            &self.mirrors,
+                            window,
+                            cx,
+                        ),
                     ))
                     .child(pair(
                         labelled(t!("download.sha1").into_owned(), &self.sha1, window, cx),
@@ -985,7 +1026,12 @@ impl DownloadDialog {
                 .flex_col()
                 .gap(theme::s_8())
                 .child(pair(
-                    labelled(t!("download.version").into_owned(), &self.version, window, cx),
+                    labelled(
+                        t!("download.version").into_owned(),
+                        &self.version,
+                        window,
+                        cx,
+                    ),
                     labelled(t!("download.folder").into_owned(), &self.folder, window, cx),
                 ))
                 .into_any_element(),
@@ -1236,7 +1282,14 @@ impl Render for DownloadDialog {
         let ready = self.command_args(cx).is_some();
         let status = self.status_text();
         let hint = self.hint.map_or_else(SharedString::default, Hint::text);
-        let log: Vec<LogLine> = self.lines.iter().rev().take(LOG_SHOWN).rev().cloned().collect();
+        let log: Vec<LogLine> = self
+            .lines
+            .iter()
+            .rev()
+            .take(LOG_SHOWN)
+            .rev()
+            .cloned()
+            .collect();
         let tasks: Vec<(u32, TaskProgress)> = self
             .tasks
             .iter()
@@ -1263,15 +1316,12 @@ impl Render for DownloadDialog {
                     .items_center()
                     .justify_between()
                     .child(
-                        Button::new(
-                            "download-options",
-                            t!("download.options").into_owned(),
-                        )
-                        .variant(crate::components::ButtonVariant::Subtle)
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.show_options = !this.show_options;
-                            cx.notify();
-                        })),
+                        Button::new("download-options", t!("download.options").into_owned())
+                            .variant(crate::components::ButtonVariant::Subtle)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.show_options = !this.show_options;
+                                cx.notify();
+                            })),
                     )
                     .when(queued > 0, |d| {
                         d.child(
@@ -1283,13 +1333,11 @@ impl Render for DownloadDialog {
             )
             .when(!tasks.is_empty(), |d| {
                 d.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(theme::s_4())
-                        .children(tasks.into_iter().map(|(task, progress)| {
-                            progress_row(task, progress, show_task)
-                        })),
+                    div().flex().flex_col().gap(theme::s_4()).children(
+                        tasks
+                            .into_iter()
+                            .map(|(task, progress)| progress_row(task, progress, show_task)),
+                    ),
                 )
             })
             .when(!summary.is_empty(), |d| {
@@ -1360,7 +1408,12 @@ fn input(placeholder: &str, cx: &mut Context<DownloadDialog>) -> Entity<TextInpu
 }
 
 /// A label over its text box.
-fn labelled(text: String, input: &Entity<TextInput>, window: &Window, cx: &App) -> impl IntoElement {
+fn labelled(
+    text: String,
+    input: &Entity<TextInput>,
+    window: &Window,
+    cx: &App,
+) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -1437,7 +1490,11 @@ fn progress_row(task: u32, progress: TaskProgress, show_task: bool) -> impl Into
         (progress.done as f32 / progress.total as f32).clamp(0.0, 1.0)
     };
     let numbers = if progress.total == 0 {
-        format!("{}  {}", human_bytes(progress.done), human_rate(progress.speed))
+        format!(
+            "{}  {}",
+            human_bytes(progress.done),
+            human_rate(progress.speed)
+        )
     } else {
         format!(
             "{} / {}  {}  ETA {}",
@@ -1685,7 +1742,13 @@ fn spawn_reader(pipe: impl std::io::Read + Send + 'static, tx: flume::Sender<Lin
                 if part.is_empty() {
                     continue;
                 }
-                if tx.send(Line::Out { text: part.to_owned(), error }).is_err() {
+                if tx
+                    .send(Line::Out {
+                        text: part.to_owned(),
+                        error,
+                    })
+                    .is_err()
+                {
                     return;
                 }
             }

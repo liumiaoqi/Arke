@@ -114,8 +114,12 @@ impl Render for HeaderGhost {
 }
 
 impl Explorer {
-    /// Whether `col` is switched on here: in the folder's own columns (#1020), or app-wide.
+    /// Whether `col` is switched on here: in the folder's own columns (#1020), or app-wide. A zip
+    /// always has its own two.
     pub(super) fn col_shown(&self, col: Col) -> bool {
+        if Col::OF_ZIP.contains(&col) {
+            return self.zip_columns();
+        }
         self.folder_columns()
             .map_or_else(|| col.shown(), |own| own.shown(col))
     }
@@ -148,6 +152,7 @@ impl Explorer {
         let drop_type = self.pane.split && {
             let others = order
                 .iter()
+                .chain(&Col::OF_ZIP)
                 .filter(|col| shown[**col as usize])
                 .fold(px(0.), |sum, col| {
                     sum + layout::col_gap() + self.col_width(*col)
@@ -157,7 +162,20 @@ impl Explorer {
         };
         order
             .into_iter()
+            .chain(Col::OF_ZIP)
             .filter(move |&col| shown[col as usize] && !(drop_type && col == Col::Type))
+    }
+
+    /// The columns after Name the list shows, left to right: the folder's in Details, those of
+    /// the search results, none in the views that show names alone.
+    pub(super) fn shown_columns(&self) -> Vec<Col> {
+        if self.search.mode {
+            vec![Col::Location, Col::Modified, Col::Size]
+        } else if self.view_mode == ViewMode::Details {
+            self.detail_columns().collect()
+        } else {
+            Vec::new()
+        }
     }
 
     /// The fixed-width columns of the Details view or search results in this pane (`None` in the
@@ -192,15 +210,18 @@ impl Explorer {
         }
     }
 
-    /// The scroll handle of the list under the header (search results or the folder's list).
     /// Whether the list can still scroll sideways toward its start (`toward_start`) or its end:
-    /// Details columns wider than the pane scroll that way, and the List view's columns. A
-    /// touchpad's sideways swipe scrolls such a list until its end, then goes back or forward.
+    /// Details columns wider than the pane scroll that way, the List view's columns and the column
+    /// view's levels. A touchpad's sideways swipe scrolls such a list until its end, then goes
+    /// back or forward.
     pub(crate) fn can_scroll_sideways(&self, toward_start: bool) -> bool {
-        if self.measured.cols.is_none() && !self.flow_active() {
+        let handle = if let Some(strip) = self.strip_scroll() {
+            strip.clone()
+        } else if self.measured.cols.is_some() || self.flow_active() {
+            self.header_list()
+        } else {
             return false;
-        }
-        let handle = self.header_list();
+        };
         let (at, max) = (handle.offset().x, handle.max_offset().x);
         if toward_start {
             at < px(-0.5)
@@ -209,6 +230,7 @@ impl Explorer {
         }
     }
 
+    /// The scroll handle of the list under the header (search results or the folder's list).
     fn header_list(&self) -> gpui::ScrollHandle {
         let handle = if self.search.mode {
             &self.search.scroll
@@ -353,7 +375,7 @@ impl Explorer {
                 .flex()
                 .items_center()
                 .gap(layout::col_gap())
-                .when(self.display.show_checkboxes && !self.search.mode, |d| {
+                .when(self.display.show_checkboxes, |d| {
                     d.child(self.header_checkbox(cx))
                 })
                 .child(div().w(self.name_lead_width()).flex_none())
@@ -410,7 +432,8 @@ impl Explorer {
     }
 
     fn header_cell(&self, col: Col, cx: &mut Context<Self>) -> AnyElement {
-        let sort_column = col.sort_column();
+        // Not a place to sort by where the folder can't be (a server has no created time).
+        let sort_column = col.sort_column().filter(|c| self.sort_offered(*c));
         let key = sort_column.and_then(|c| self.sort.key_of(c));
         let primary = key.is_some_and(|(ix, _)| ix == 0);
         let several = self.sort.key_count() > 1;
@@ -463,8 +486,8 @@ impl Explorer {
                         this.set_sort(sort, cx);
                     }))
             })
-            // Reordering: drag any header but Name onto another.
-            .when(col != Col::Name, |d| {
+            // Reordering: drag any header but Name, and those of a zip, onto another.
+            .when(Col::MOVABLE.contains(&col), |d| {
                 d.on_drag(DraggedHeader(col), move |_, _, _, cx| {
                     cx.new(|_| HeaderGhost(label.clone()))
                 })
@@ -486,7 +509,7 @@ impl Explorer {
             return cell.flex_1().min_w_0().into_any_element();
         }
         let cell = cell.w(self.col_width(col)).flex_none();
-        let cell = if col == Col::Size {
+        let cell = if matches!(col, Col::Size | Col::Packed | Col::Ratio) {
             cell.justify_end()
         } else {
             cell
@@ -575,16 +598,9 @@ impl Explorer {
         if self.failed.is_some() || !(self.search.mode || self.view_mode == ViewMode::Details) {
             return false;
         }
-        let cols: Vec<Col> = if self.search.mode {
-            vec![Col::Name, Col::Location, Col::Modified, Col::Size]
-        } else {
-            std::iter::once(Col::Name)
-                .chain(self.detail_columns())
-                .collect()
-        };
         // Without rows nothing is measured: the columns stay as they are.
-        let fitted: Vec<(Col, Pixels)> = cols
-            .into_iter()
+        let fitted: Vec<(Col, Pixels)> = std::iter::once(Col::Name)
+            .chain(self.shown_columns())
             .filter_map(|col| Some((col, self.content_width(col, window)?)))
             .collect();
         log::info!("column fit all: {fitted:?}");
@@ -625,7 +641,7 @@ impl Explorer {
     /// chevron at `depth`, and the icon, each with its gap.
     pub(super) fn name_lead(&self, depth: Option<u16>) -> Pixels {
         let mut w = theme::icon() + layout::col_gap();
-        if self.display.show_checkboxes && !self.search.mode {
+        if self.display.show_checkboxes {
             w += theme::icon() + layout::col_gap();
         }
         if let Some(depth) = depth {
@@ -711,6 +727,9 @@ impl Explorer {
                 _ => px(0.),
             },
             Col::Dimensions => text_w(&self.dimensions_text(entry), theme::fs_12()),
+            Col::Length => text_w(&self.length_text(entry), theme::fs_12()),
+            Col::Packed => text_w(&self.packed_text(entry), theme::fs_14()),
+            Col::Ratio => text_w(&self.ratio_text(entry), theme::fs_14()),
             // Only search results have it.
             Col::Location => px(0.),
         }
@@ -736,14 +755,14 @@ impl Explorer {
             };
             let entry = &hit.entry;
             widths.push(match col {
-                Col::Name => self.name_lead(None) + text_w(&entry.name, theme::fs_14()),
+                Col::Name => self.name_lead(None) + self.cell_text_width(col, entry, text_w),
                 Col::Modified => text_w(&self.date_text(entry.modified, true), theme::fs_12()),
                 Col::Location => text_w(
                     &super::view::cells::hit_location(base.as_deref(), hit),
                     theme::fs_12(),
                 ),
-                Col::Size if !entry.is_dir_like() => text_w(
-                    &arke_core::format::format_size_column(entry.size),
+                Col::Size => text_w(
+                    &super::view::cells::size_text(entry, self.hit_size(hit)).0,
                     theme::fs_14(),
                 ),
                 _ => px(0.),
@@ -800,6 +819,9 @@ impl Explorer {
                     Col::Attributes => text_cell(col, width, entry.attributes_shown()),
                     Col::LinkTarget => self.link_target_cell(entry, width),
                     Col::Dimensions => text_cell(col, width, self.dimensions_text(entry)),
+                    Col::Length => text_cell(col, width, self.length_text(entry)),
+                    Col::Packed => number_cell(col, width, self.packed_text(entry)),
+                    Col::Ratio => number_cell(col, width, self.ratio_text(entry)),
                     // Never listed after Name (Location only exists in search results).
                     Col::Name | Col::Location => div().into_any_element(),
                 }
@@ -898,17 +920,10 @@ impl Explorer {
     }
 
     /// The Link target column's text for `entry`, which a screen reader reads with its row as it
-    /// reads the other columns: the target once read, while the column is shown.
+    /// reads the other columns: the target once read.
     pub(super) fn link_target_text(&self, entry: &Entry) -> Option<SharedString> {
-        if !self.col_shown(Col::LinkTarget)
-            || self.view_mode != ViewMode::Details
-            || self.search.mode
-            || !entry.is_link()
-        {
-            return None;
-        }
         match self.details.link_targets.targets.get(&entry.name) {
-            Some(LinkState::Known(target)) => Some(target.clone()),
+            Some(LinkState::Known(target)) if entry.is_link() => Some(target.clone()),
             _ => None,
         }
     }
@@ -962,7 +977,8 @@ fn drop_side(moved: Col, target: Col, order: &[Col]) -> Option<bool> {
         return Some(true);
     }
     let at = |c: Col| order.iter().position(|o| *o == c);
-    Some(at(moved) < at(target))
+    // Not beside a column that isn't in the order: a zip's own stay last.
+    Some(at(moved)? < at(target)?)
 }
 
 /// Date texts as the date columns show them, kept for the minute they were made in. Drawing a
@@ -1022,6 +1038,14 @@ fn text_cell(col: Col, width: Pixels, text: impl Into<SharedString>) -> AnyEleme
     text_div(col, width, text).into_any_element()
 }
 
+/// A cell that reads like the Size column's: numbers, at its right edge.
+fn number_cell(col: Col, width: Pixels, text: String) -> AnyElement {
+    text_div(col, width, text)
+        .text_size(theme::fs_14())
+        .text_right()
+        .into_any_element()
+}
+
 /// [`text_cell`] before it is drawn, for a cell styled further.
 fn text_div(col: Col, width: Pixels, text: impl Into<SharedString>) -> gpui::Div {
     div()
@@ -1060,7 +1084,7 @@ pub(super) fn text_width(
 
 /// The extension as written in the name, with its dot (".JPG"); empty for folders and names
 /// without one.
-fn shown_extension(entry: &Entry) -> SharedString {
+pub(super) fn shown_extension(entry: &Entry) -> SharedString {
     if entry.extension().is_empty() {
         return SharedString::default();
     }
@@ -1127,9 +1151,21 @@ impl Explorer {
     }
 }
 
-/// Explorer's shortcut arrow for symlinks and junctions: a small framed arrow over the icon's
-/// bottom-left corner, `icon` being the icon's size, as big as the arrow on a `.lnk` beside it.
+/// The shortcut arrow where Arke draws it (symlinks, junctions, and a shortcut that shows its
+/// target's thumbnail), over the icon's bottom-left corner, `icon` being the icon's size. It looks
+/// like the shell's overlay, which the icons of `.lnk` files have in them: the same shape, colors,
+/// corner and size, so the two don't differ side by side.
 pub(crate) fn with_link_badge(visual: AnyElement, icon: Pixels) -> AnyElement {
+    div()
+        .relative()
+        .flex_none()
+        .child(visual)
+        .child(link_arrow(icon))
+        .into_any_element()
+}
+
+/// [`with_link_badge`]'s arrow, in the bottom-left corner of what it is put in.
+pub(super) fn link_arrow(icon: Pixels) -> gpui::Div {
     let overlay = arke_core::thumbs::link_overlay_side(f32::from(icon));
     // Two fifths, as Windows' arrow has of its overlay, and the blank edge of these drawings.
     let size = px(overlay * 0.41 * 16. / 14.).max(crate::theme::scaled_px(9.));
@@ -1143,20 +1179,14 @@ pub(crate) fn with_link_badge(visual: AnyElement, icon: Pixels) -> AnyElement {
             .text_color(color)
     };
     div()
-        .relative()
-        .flex_none()
-        .child(visual)
-        .child(
-            div()
-                .absolute()
-                .left(px(-1.))
-                .bottom(px(-1.))
-                .size(size)
-                .child(layer(Icon::LinkBadgeFill, theme::surface()))
-                .child(layer(Icon::LinkBadgeFrame, theme::line_strong()))
-                .child(layer(Icon::LinkBadgeArrow, theme::signal())),
-        )
-        .into_any_element()
+        .absolute()
+        // Out by the drawings' blank edge: the plate sits in the corner, as the overlay's does.
+        .left(-(size / 16.))
+        .bottom(-(size / 16.))
+        .size(size)
+        .child(layer(Icon::LinkBadgeFill, theme::link_plate()))
+        .child(layer(Icon::LinkBadgeFrame, theme::link_edge()))
+        .child(layer(Icon::LinkBadgeArrow, theme::link_arrow()))
 }
 
 /// Sideways scrolling of the Details header, in two parts that share the list's `ScrollHandle`.

@@ -13,7 +13,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use arke_core::filetype::FileKind;
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, KeyBinding, SharedString, Subscription, Window,
     WindowControlArea, actions, div, prelude::*,
@@ -21,7 +20,7 @@ use gpui::{
 
 use crate::bench::Bench;
 use crate::chrome::ChromeExt as _;
-use crate::explorer::{Explorer, Services, StartClock, kind_icon};
+use crate::explorer::{Explorer, Services, StartClock};
 use crate::palette::LocationPalette;
 use crate::redraw::Stores;
 use crate::settings::{SettingsStore, TabLayout};
@@ -33,9 +32,11 @@ mod drag_watch;
 mod edit_layout;
 mod events;
 mod follow_rename;
+mod fresh;
 mod grain;
 mod home_page;
 mod look;
+mod menu_editor;
 pub(crate) mod menuprefs;
 mod nav;
 mod pages;
@@ -70,7 +71,8 @@ mod uninstall_page;
 pub(crate) mod update_page;
 mod welcome;
 pub(crate) mod whats_new_page;
-pub(crate) use follow_rename::follow_rename_everywhere;
+pub(crate) use follow_rename::{Renames, follow_own_renames, follow_rename_everywhere};
+pub(crate) use home_page::home_on;
 pub(crate) use look::{apply_theme, chosen_accent};
 pub(crate) use report_page::{ReportDraft, ReportNote};
 // Tests read the Settings page's own state.
@@ -79,6 +81,7 @@ pub(crate) use settings_panel::SettingsPanel;
 pub(crate) use settings_panel::{OpenSettings, flyout_switch};
 pub(crate) use sidebar::{
     DraggedPin, leave_drive_everywhere, reload_places_everywhere, reload_remote_everywhere,
+    root_icon,
 };
 pub(crate) use tabmove::MovedTab;
 // Tests check that tooltips stay hidden while a menu is open.
@@ -163,13 +166,10 @@ pub(crate) fn bind_keys(cx: &mut App) {
     // Shift+Alt with the arrows moves a favorite or a pinned command, as a drag does (#836).
     crate::key_reorder::bind_keys(cx, "Sidebar", crate::key_reorder::Layout::Tiles);
     crate::key_reorder::bind_keys(cx, "HomePage", crate::key_reorder::Layout::Grid);
-    // Settings › Context menu's rows: a pinned command moves, Delete removes a row.
-    crate::key_reorder::bind_keys(
-        cx,
-        menuprefs::ROW_CONTEXT,
-        crate::key_reorder::Layout::Column,
-    );
+    // Settings › Context menu: Delete removes a program's row; the menu order's rows move, and
+    // go into the box and back (#1431).
     menuprefs::bind_keys(cx);
+    menu_editor::bind_keys(cx);
     // The folder keys also work on the pages that cover a tab (Home, Settings, the Recycle Bin,
     // What's new), which step aside for the folder under them (#77).
     for page in ["HomePage", "SettingsPage", "RecycleBin", "WhatsNewPage"] {
@@ -220,6 +220,8 @@ struct Tab {
     synced: bool,
     /// Dual pane: folder comparison is on (the marks live on each pane).
     compare: Option<saved::CompareState>,
+    /// Dual pane put together from two tabs (`panes::Merged`, #1300).
+    merged: Option<panes::Merged>,
 }
 
 impl Tab {
@@ -255,6 +257,7 @@ impl Tab {
             name: None,
             synced: false,
             compare: None,
+            merged: None,
         }
     }
 }
@@ -291,6 +294,8 @@ pub(crate) fn pin_flash(path: &Path) -> Option<u32> {
 struct DraggedTab {
     ix: usize,
     title: SharedString,
+    /// The icon of the drive or server its active side is on.
+    root: Option<crate::assets::Icon>,
 }
 
 impl Render for DraggedTab {
@@ -328,7 +333,7 @@ impl Render for DraggedTab {
             .ui_font()
             .text_size(theme::fs_14())
             .text_color(theme::text())
-            .child(kind_icon(FileKind::Folder, theme::icon()))
+            .child(sidebar::folder_or_root(self.root))
             .child(self.title.clone())
             .children(pin)
             .into_any_element()
@@ -412,13 +417,13 @@ pub(crate) struct Workspace {
     closed: Vec<tabs::ClosedTab>,
     /// The sidebar's own state: trees, menu, scrolling, keyboard, peek (`sidebar.rs` keeps it).
     sidebar: Entity<sidebar::Sidebar>,
-    /// The window's small menu while open: a place's or heading's in the sidebar, a tab's, or the
+    /// The window's small menu while open: a heading's or a bar's, a tab's, or the
     /// back or forward history. Drawn in a window of its own, which finds it here (`popup.rs`).
     menu: Option<sidebar::SidebarMenu>,
     /// The submenu open beside one of its rows.
     sub_menu: Option<sidebar::SubMenu>,
-    /// A folder's menu that a pane's menu draws whole, with the Windows menu's items in it.
-    whole_menu: Option<sidebar::WholeMenu>,
+    /// The open menu of a folder, a drive or a file outside the file list, which a pane draws.
+    place_menu: Option<sidebar::OpenPlaceMenu>,
     /// Where the keyboard was when that menu took it, given back once it closes (#795), and the
     /// menu's own focus, which the keyboard may still be on then.
     menu_return: Option<(gpui::FocusHandle, gpui::FocusHandle)>,
@@ -625,6 +630,8 @@ impl Workspace {
             this.sync_look(window, cx);
             this.recycle_refresh(cx);
             this.home_refresh(cx);
+            // A drive may have come or gone without a notice (#1782).
+            crate::drive_check::check(&this.services.shell, cx);
             // A folder pinned to Quick Access in File Explorer shows up in the favorites (#45).
             let places = this.active_view().read(cx).places.to_vec();
             crate::quick_access::refresh(&this.services.shell, places, cx);
@@ -649,6 +656,8 @@ impl Workspace {
             this.sync_look(window, cx);
             this.start_from_settings(&store, window, cx);
             this.sync_nav_buttons(cx);
+            this.tree_rehide(cx);
+            this.check_pinned_leaves(cx);
             cx.notify();
         });
         let redraw = crate::redraw::follow(
@@ -675,7 +684,7 @@ impl Workspace {
             sidebar,
             menu: None,
             sub_menu: None,
-            whole_menu: None,
+            place_menu: None,
             menu_return: None,
             split_cue: (None, crate::motion::Cue::default()),
             dropdown_window: Rc::default(),
@@ -713,7 +722,7 @@ impl Workspace {
             _settings: settings,
             _sidebar_events: sidebar_events,
             nav: nav::NavState::default(),
-            session: session_save::SessionSave::new(bounds),
+            session: session_save::SessionSave::new(bounds, cx),
             look_seen: theme::look(),
             start_clock: StartClock::for_window(started_at),
         };
@@ -731,6 +740,9 @@ impl Workspace {
                 this.start_from_settings(&store, window, cx);
             });
         }
+        // The folders pinned to the sidebar's list are checked for subfolders (#1585), once the
+        // settings are there.
+        cx.defer_in(window, |this, _, cx| this.check_pinned_leaves(cx));
         // The first switch to another tab is a step back to this one.
         this.note_active(cx);
         this

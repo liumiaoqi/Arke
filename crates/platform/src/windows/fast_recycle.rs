@@ -25,9 +25,12 @@
 //!
 //! Everything else goes to the Windows engine. An item bigger than its drive's bin may hold at
 //! all is the exception: Windows would delete it permanently (asking behind Arke's window, or not
-//! at all without confirmations), so the caller keeps it and Arke asks instead. The fast path
-//! already has the size for that; for items it leaves to the engine before measuring them,
-//! [`Limits`] sums the size, stopping as soon as it is past the limit. A bin that is merely full is
+//! at all without confirmations), so the caller keeps it and Arke asks instead. So are items that
+//! fit one by one but not together. A delete of several items is told apart before any of them
+//! moves ([`Limits::sort`]), so that a no leaves all of them (#1132); the sizes read for that are
+//! the ones the move then uses. One item alone needs no sorting: the fast path has its size before
+//! it moves it, and for what it leaves to the engine unmeasured [`Limits`] sums the size, stopping
+//! as soon as it is past the limit. A bin that is merely full is
 //! no reason: like Windows, the fast path makes room by deleting the oldest items for good
 //! (`windows/bin_evict.rs`). The size is summed from directory listings only, so no file is opened
 //! (and scanned). What the bin already holds is kept in memory (`windows/bin_usage.rs`). The `$I`
@@ -147,13 +150,40 @@ fn keeps_back(
     true
 }
 
+/// Whether the item at `path` is a folder, and the bytes it takes in the bin: from `read` where it
+/// was read before, else read now. `None` (logged) when it stays with the engine ([`keeps_back`]),
+/// is gone or can't be measured ([`item_size`]).
+fn measure(
+    sync_roots: &mut std::collections::HashMap<PathBuf, bool>,
+    cloud: &mut usize,
+    path: &Path,
+    read: Option<&Read>,
+    stop: &dyn Fn() -> bool,
+) -> Option<(bool, u64)> {
+    if let Some(read) = read {
+        if keeps_back(sync_roots, cloud, path, read.meta.file_attributes()) {
+            return None;
+        }
+        return Some((read.meta.is_dir(), read.size?));
+    }
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        declined(|| format!("{}: metadata unreadable", path.display()));
+        return None;
+    };
+    if keeps_back(sync_roots, cloud, path, meta.file_attributes()) {
+        return None;
+    }
+    Some((meta.is_dir(), item_size(path, &meta, stop)?))
+}
+
 /// The bytes an item takes in the bin: a folder's whole tree. `None` (logged) for a folder that
-/// can't be listed through, or that holds a cloud item (a sync root inside it).
-fn item_size(path: &Path, meta: &fs::Metadata) -> Option<u64> {
+/// can't be listed through, or that holds a cloud item (a sync root inside it), or once `stop`
+/// says so (looked at per folder).
+fn item_size(path: &Path, meta: &fs::Metadata, stop: &dyn Fn() -> bool) -> Option<u64> {
     if !meta.is_dir() {
         return Some(meta.len());
     }
-    let size = tree_size(path);
+    let size = tree_size(path, stop);
     if size.is_none() {
         declined(|| {
             format!(
@@ -176,7 +206,7 @@ const PROBE_RECORDS: usize = 8;
 #[cfg(test)]
 pub(crate) fn recycle(path: &Path) -> Option<PathBuf> {
     let mut batch = Batch::default();
-    let item = if let Outcome::Recycled(now) = batch.recycle(path) {
+    let item = if let Outcome::Recycled(now) = batch.recycle(path, None) {
         Some(now)
     } else {
         None
@@ -192,14 +222,13 @@ pub(crate) enum Outcome {
     Recycled(PathBuf),
     /// Bigger than the drive's bin may hold: Windows would delete it permanently. Not moved.
     TooBig,
-    /// Not moved; the engine should take it. `measured`: its size was already summed (it fits,
-    /// or the tree couldn't be listed), so checking it again against the bin's limit is no use.
-    Engine { measured: bool },
+    /// Not moved; the engine should take it, if [`Limits::take`] lets it. `size`: what it takes
+    /// in the bin, when that was counted.
+    Engine { size: Option<u64> },
 }
 
 impl Outcome {
-    const UNMEASURED: Self = Self::Engine { measured: false };
-    const MEASURED: Self = Self::Engine { measured: true };
+    const UNMEASURED: Self = Self::Engine { size: None };
 }
 
 /// One delete of any number of items. What doesn't change from item to item is checked once:
@@ -249,6 +278,8 @@ struct Drive {
     mine: HashSet<String>,
     /// Bytes this batch moved here.
     mine_bytes: u64,
+    /// Bytes the engine will bring here for the same delete ([`Batch::left_to_engine`]).
+    engine_bytes: u64,
     /// Older items to delete for good when the bin is full; made when first needed.
     evictor: Option<Evictor>,
     /// Whether `used` was checked against the bin's folder ([`Self::check_used`]): `None` not
@@ -268,8 +299,9 @@ impl Batch {
         })
     }
 
-    /// One item of the batch: in the bin, too big for it, or for the engine.
-    pub(crate) fn recycle(&mut self, path: &Path) -> Outcome {
+    /// One item of the batch: in the bin, too big for it, or for the engine. `read`: what
+    /// [`Limits::sort`] read of it, which isn't read again.
+    pub(crate) fn recycle(&mut self, path: &Path, read: Option<&Read>) -> Outcome {
         let Some(sid) = self
             .user
             .get_or_init(|| policy_allows().then(user_sid).flatten())
@@ -298,21 +330,12 @@ impl Batch {
             declined(|| format!("{}: the drive isn't taken (Drive::check)", path.display()));
             return Outcome::UNMEASURED;
         };
-        let Ok(meta) = fs::symlink_metadata(path) else {
-            declined(|| format!("{}: metadata unreadable", path.display()));
+        let Some((is_dir, size)) =
+            measure(&mut self.sync_roots, &mut self.cloud, path, read, &stop)
+        else {
             return Outcome::UNMEASURED;
         };
-        if keeps_back(
-            &mut self.sync_roots,
-            &mut self.cloud,
-            path,
-            meta.file_attributes(),
-        ) {
-            return Outcome::UNMEASURED;
-        }
-        let Some(size) = item_size(path, &meta) else {
-            return Outcome::MEASURED;
-        };
+        let measured = Outcome::Engine { size: Some(size) };
         match drive.room_for(size) {
             Room::Fits => {}
             Room::Full { need } if drive.can_free(need) => {}
@@ -320,14 +343,14 @@ impl Batch {
             // they are this batch's own): nothing is deleted, and the engine decides.
             Room::Full { need } => {
                 declined(|| format!("{}: bin full, can't free {need}", path.display()));
-                return Outcome::MEASURED;
+                return measured;
             }
             // Windows would delete it permanently: Arke asks instead.
             Room::TooBig => return Outcome::TooBig,
         }
         let Some(placed) = place(path, &drive.bin, size) else {
             declined(|| format!("{}: left to the engine by place()", path.display()));
-            return Outcome::MEASURED;
+            return measured;
         };
         // The first item moved to a bin on this version of Windows: Windows must count it. If it
         // doesn't, put it back, and this item and every later one go to the engine (only this
@@ -369,7 +392,7 @@ impl Batch {
                         // checks again, when the bin holds what the engine put there.
                         self.drives.insert(root, None);
                     }
-                    return Outcome::MEASURED;
+                    return measured;
                 }
                 // It stays in the bin: the next item checks again rather than going unchecked.
                 if count == Count::Unsure {
@@ -378,10 +401,19 @@ impl Batch {
             }
         }
         drive.add(&placed, size);
-        self.moved.push((path.to_path_buf(), meta.is_dir()));
+        self.moved.push((path.to_path_buf(), is_dir));
         #[cfg(any(test, feature = "test-support"))]
         TAKEN.fetch_add(1, Ordering::Relaxed);
         Outcome::Recycled(placed.item)
+    }
+
+    /// The item at `path` goes to the bin by way of the engine, where it takes `bytes`: the room
+    /// is gone for what comes after it, or the engine would push this batch's own items out.
+    pub(crate) fn left_to_engine(&mut self, path: &Path, bytes: u64) {
+        if let Some(drive) = drive_root(path).and_then(|root| self.drives.get_mut(&root)?.as_mut())
+        {
+            drive.engine_bytes = drive.engine_bytes.saturating_add(bytes);
+        }
     }
 
     /// Tells Explorer windows and the desktop icon what changed. Call once, after the last item.
@@ -453,6 +485,7 @@ impl Drive {
             unconfirmed,
             mine: HashSet::new(),
             mine_bytes: 0,
+            engine_bytes: 0,
             evictor: None,
             used_checked: None,
             evicted: Evicted::default(),
@@ -462,12 +495,13 @@ impl Drive {
     /// Where an item of `size` bytes stands with the bin ([`room`]), from a total checked against
     /// the bin's folder once it seems full ([`Self::check_used`]).
     fn room_for(&mut self, size: u64) -> Room {
-        let fits = room(self.used, self.mine_bytes, size, self.max_mb);
+        let mine = self.mine_bytes.saturating_add(self.engine_bytes);
+        let fits = room(self.used, mine, size, self.max_mb);
         if !matches!(fits, Room::Full { .. }) || self.used_checked.is_some() {
             return fits;
         }
         self.check_used();
-        room(self.used, self.mine_bytes, size, self.max_mb)
+        room(self.used, mine, size, self.max_mb)
     }
 
     /// The first time this batch finds the bin full, its total is checked against the bin's
@@ -719,10 +753,10 @@ fn room(used: u64, mine: u64, size: u64, max_mb: u32) -> Room {
         return Room::TooBig;
     }
     // This batch alone is over the maximum: making room would mean deleting its own first items,
-    // which is never done. What Windows does with a selection bigger than the bin isn't known for
-    // sure (one report says it asks "These items are too big to recycle" about all of them); it
-    // is to be checked on a VM. Until then the items past the maximum count as too big, like a
-    // single item that doesn't fit, and Arke asks before deleting them for good.
+    // which is never done. Windows asks once about a selection bigger than the bin ("These items
+    // are too big to recycle") and then deletes all of it for good (seen on Windows 11, #1132).
+    // Arke recycles what fits: only the items past the maximum count as too big, like a single
+    // item that doesn't fit, and Arke asks before deleting those for good.
     if mine.saturating_add(size) > max {
         return Room::TooBig;
     }
@@ -937,22 +971,14 @@ fn probe_bin(bin: &Path, read: impl Fn(&Path) -> Option<Vec<u8>>) -> Layout {
 
 /// Total size of the files below `dir`, from directory listings (no file is opened). Links are
 /// not followed. `None` if part of the tree can't be listed, or holds an item a sync client
-/// manages (the engine's then, see [`kept_back`]).
-fn tree_size(dir: &Path) -> Option<u64> {
-    tree_size_upto(dir, u64::MAX)
-}
-
-/// Whether the files below `dir` add up to more than `limit` bytes; stops listing as soon as they
-/// do. `None` if part of the tree (listed before that) can't be listed or holds a cloud item.
-fn tree_size_over(dir: &Path, limit: u64) -> Option<bool> {
-    tree_size_upto(dir, limit).map(|total| total > limit)
-}
-
-/// Like [`tree_size`], but stops once the total is past `limit` and returns the total so far.
-fn tree_size_upto(dir: &Path, limit: u64) -> Option<u64> {
+/// manages (the engine's then, see [`kept_back`]), or once `stop` says so.
+fn tree_size(dir: &Path, stop: &dyn Fn() -> bool) -> Option<u64> {
     let mut total = 0u64;
     let mut pending = vec![arke_core::path::verbatim(dir)];
     while let Some(dir) = pending.pop() {
+        if stop() {
+            return None;
+        }
         for entry in fs::read_dir(&dir).ok()? {
             let entry = entry.ok()?;
             let meta = entry.metadata().ok()?;
@@ -967,55 +993,281 @@ fn tree_size_upto(dir: &Path, limit: u64) -> Option<u64> {
                 pending.push(entry.path());
             } else {
                 total = total.saturating_add(meta.file_size());
-                if total > limit {
-                    return Some(total);
-                }
             }
         }
     }
     Some(total)
 }
 
-/// Per drive, the size above which Windows deletes an item instead of recycling it: for the items
-/// [`Batch`] leaves to the engine without measuring them (fast recycle off, a drive or a policy it
-/// leaves to the engine, links). Registry and volume information are read once per drive; then
-/// a file costs its metadata and a folder the listings up to the limit.
+/// What an item would take in its drive's bin ([`weigh`]).
+#[derive(Debug, PartialEq, Eq)]
+struct Weight {
+    /// The bytes counted.
+    bytes: u64,
+    /// All of it is plain files on this drive. A sync client's item is counted by its full size,
+    /// but whether Windows counts it isn't known.
+    plain: bool,
+    /// Nothing was left out, so it takes no more than `bytes`.
+    whole: bool,
+}
+
+impl Weight {
+    /// Counts an item by its listing's `meta`; true for a folder still to be listed.
+    fn add(&mut self, meta: &fs::Metadata) -> bool {
+        /// A folder a sync client hasn't filled yet: listing it could go online.
+        const UNFILLED: u32 = 0x4_0000;
+        let attributes = meta.file_attributes();
+        if attributes & CLOUD_ATTRIBUTES != 0 {
+            self.plain = false;
+        } else if meta.file_type().is_symlink() {
+            // Links (junctions too) aren't followed, and take nothing. Other reparse points are
+            // files and folders like any other, as in [`tree_size`].
+            return false;
+        }
+        if !meta.is_dir() {
+            self.bytes = self.bytes.saturating_add(meta.len());
+            return false;
+        }
+        if attributes & UNFILLED != 0 {
+            self.whole = false;
+            return false;
+        }
+        true
+    }
+}
+
+/// What the item at `path` would take in the bin: from its metadata and, for a folder, the
+/// listings below it (no file is opened), up to the first file past `room`, or until `stop` says
+/// so (looked at per folder).
+fn weigh(path: &Path, meta: &fs::Metadata, room: u64, stop: &dyn Fn() -> bool) -> Weight {
+    let mut weight = Weight {
+        bytes: 0,
+        plain: true,
+        whole: true,
+    };
+    let mut pending = Vec::new();
+    if weight.add(meta) {
+        pending.push(arke_core::path::verbatim(path));
+    }
+    while let Some(dir) = pending.pop() {
+        if stop() {
+            weight.whole = false;
+            return weight;
+        }
+        let Ok(entries) = fs::read_dir(&dir) else {
+            weight.whole = false;
+            continue;
+        };
+        for entry in entries {
+            let Ok((entry, meta)) = entry.and_then(|e| e.metadata().map(|meta| (e, meta))) else {
+                weight.whole = false;
+                continue;
+            };
+            if weight.add(&meta) {
+                pending.push(entry.path());
+            }
+            if weight.bytes > room {
+                return weight;
+            }
+        }
+    }
+    weight
+}
+
+/// Where an item left to the engine stands with its drive's bin ([`Limits::take`]).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Fit {
+    /// It goes to the bin, with everything taken before it; it takes this many bytes there.
+    Bin(u64),
+    /// Windows would delete it for good: alone or with what was taken before it, it is more than
+    /// the bin may hold.
+    TooBig,
+    /// That can't be told: Windows may have to ask.
+    Unsure,
+}
+
+/// What weighing an item read of it, for the move that follows ([`Batch::recycle`]).
+#[derive(Debug)]
+pub(crate) struct Read {
+    meta: fs::Metadata,
+    /// The bytes it takes in the bin, when all of it is plain files that could be listed: what
+    /// [`item_size`] says of it.
+    size: Option<u64>,
+}
+
+/// An item that goes to the bin ([`Limits::sort`]).
+#[derive(Debug)]
+pub(crate) struct Item {
+    pub(crate) path: PathBuf,
+    /// What it takes there, at most.
+    pub(crate) bytes: u64,
+    /// What was read of it; `None` for one that has gone meanwhile.
+    pub(crate) read: Option<Read>,
+}
+
+/// The items of a delete, told apart before any of them moves ([`Limits::sort`]).
+#[derive(Debug, Default)]
+pub(crate) struct Sorted {
+    /// Don't fit their drive's bin, alone or with the items before them: Arke asks.
+    pub(crate) over: Vec<PathBuf>,
+    /// Windows takes these in one go and asks if it must: the rest of every drive with an item
+    /// that can't be weighed. Together, since what Windows may let through there isn't known, and
+    /// anything moved beside it could push it, or be pushed, out of the bin.
+    pub(crate) windows: Vec<PathBuf>,
+    /// Fit, all of them together.
+    pub(crate) fits: Vec<Item>,
+}
+
+/// What one delete hands to the engine, against what each drive's bin may hold.
+///
+/// The engine adds up everything it is given for a drive. When that is more than the bin may
+/// hold, it deletes **all** of it for good after a single question, even items that would fit
+/// one by one (#1132); what the bin held before doesn't matter, as older items make room. So
+/// only as much as fits is handed over, and Arke asks about the rest.
+///
+/// Registry and volume information are read once per drive; then a file costs its metadata and a
+/// folder the listings up to the limit.
 #[derive(Default)]
 pub(crate) struct Limits {
     /// "Maximum allowed Recycle Bin size" policy (percent of the drive), looked up when needed.
     policy: std::cell::OnceCell<Option<u32>>,
-    /// Per drive root; `None` when it isn't known (no bin settings, not a fixed drive).
-    drives: std::collections::HashMap<PathBuf, Option<u64>>,
+    /// Per drive root.
+    drives: std::collections::HashMap<PathBuf, Taken>,
+}
+
+/// What [`Limits`] has let through for one drive.
+struct Taken {
+    /// What its bin may hold; `None` when it isn't known (no bin settings, not a fixed drive).
+    limit: Option<u64>,
+    /// Bytes surely taken.
+    bytes: u64,
+    /// Bytes taken at most: with the items Windows may or may not count.
+    at_most: u64,
+}
+
+impl Taken {
+    const fn new(limit: Option<u64>) -> Self {
+        Self {
+            limit,
+            bytes: 0,
+            at_most: 0,
+        }
+    }
 }
 
 impl Limits {
-    /// `path` is bigger than its drive's Recycle Bin may hold, so Windows would delete it
-    /// permanently. `false` whenever that isn't known for sure (the engine and its prompt decide).
-    pub(crate) fn exceeds_bin(&mut self, path: &Path) -> bool {
+    /// Tells the items of a delete apart by what their drives' bins may hold, in their order, and
+    /// touches none of them. `None` once the delete is cancelled, which is looked at before each
+    /// item and each folder inside one; paused, it waits before the next item. Reads each item
+    /// once, and keeps what the move needs of it ([`Read`]).
+    pub(crate) fn sort(
+        &mut self,
+        paths: &[PathBuf],
+        progress: &crate::types::OpProgress,
+    ) -> Option<Sorted> {
+        let stop = || progress.cancel.load(Ordering::Relaxed);
+        let mut over = Vec::new();
+        let mut unsure = HashSet::new();
+        let mut rest = Vec::with_capacity(paths.len());
+        for path in paths {
+            progress.wait_if_paused();
+            if stop() {
+                return None;
+            }
+            let (fit, read) = self.weigh_in(path, None, &stop);
+            let bytes = match fit {
+                Fit::TooBig => {
+                    over.push(path.clone());
+                    continue;
+                }
+                Fit::Bin(bytes) => bytes,
+                Fit::Unsure => {
+                    unsure.insert(drive_root(path));
+                    0
+                }
+            };
+            rest.push(Item {
+                path: path.clone(),
+                bytes,
+                read,
+            });
+        }
+        // Cancelled inside the last one, which wasn't read to its end.
+        if stop() {
+            return None;
+        }
+        let (windows, fits): (Vec<Item>, Vec<Item>) = rest
+            .into_iter()
+            .partition(|item| !unsure.is_empty() && unsure.contains(&drive_root(&item.path)));
+        Some(Sorted {
+            over,
+            windows: windows.into_iter().map(|item| item.path).collect(),
+            fits,
+        })
+    }
+
+    /// Whether the item at `path` may be handed to the engine, after those taken before it.
+    /// `size`: what it takes in the bin, when that was already counted.
+    pub(crate) fn take(&mut self, path: &Path, size: Option<u64>, stop: &dyn Fn() -> bool) -> Fit {
+        self.weigh_in(path, size, stop).0
+    }
+
+    /// [`Self::take`], with what was read of the item to tell.
+    fn weigh_in(
+        &mut self,
+        path: &Path,
+        size: Option<u64>,
+        stop: &dyn Fn() -> bool,
+    ) -> (Fit, Option<Read>) {
         let Some(root) = drive_root(path) else {
-            return false;
+            return (Fit::Unsure, None);
         };
         let policy = *self.policy.get_or_init(policy_size_percent);
-        let Some(limit) = *self
+        let drive = self
             .drives
-            .entry(root.clone())
-            .or_insert_with(|| drive_limit(&root, policy))
-        else {
-            return false;
+            .entry(root)
+            .or_insert_with_key(|root| Taken::new(drive_limit(root, policy)));
+        let Some(limit) = drive.limit else {
+            return (Fit::Unsure, None);
         };
-        let Ok(meta) = fs::symlink_metadata(path) else {
-            return false;
-        };
-        // Links and cloud items (by the attributes that show when the reparse point is hidden,
-        // #1213): what the engine does with them doesn't depend on this, and an online-only
-        // file's size isn't on this drive.
-        if kept_back(meta.file_attributes(), || false).is_some() {
-            return false;
-        }
-        if meta.is_dir() {
-            tree_size_over(path, limit) == Some(true)
+        let free = limit.saturating_sub(drive.bytes);
+        let (weight, meta) = if let Some(bytes) = size {
+            let counted = Weight {
+                bytes,
+                plain: true,
+                whole: true,
+            };
+            (counted, None)
+        } else if let Ok(meta) = fs::symlink_metadata(path) {
+            (weigh(path, &meta, free, stop), Some(meta))
         } else {
-            meta.len() > limit
+            // Gone meanwhile, or the engine says why it can't be deleted.
+            return (Fit::Bin(0), None);
+        };
+        if weight.plain && weight.bytes > free {
+            return (Fit::TooBig, None);
+        }
+        let size = (weight.plain && weight.whole).then_some(weight.bytes);
+        let read = meta.map(|meta| Read { meta, size });
+        if weight.plain {
+            drive.bytes = drive.bytes.saturating_add(weight.bytes);
+        }
+        drive.at_most = drive.at_most.saturating_add(weight.bytes);
+        let fit = if weight.whole && drive.at_most <= limit {
+            Fit::Bin(weight.bytes)
+        } else {
+            Fit::Unsure
+        };
+        (fit, read)
+    }
+
+    /// The limits of a delete from the drive of `dir`, whose bin may hold `limit` bytes.
+    #[cfg(test)]
+    pub(crate) fn fixed(dir: &Path, limit: Option<u64>) -> Self {
+        let drive = drive_root(dir).map(|root| (root, Taken::new(limit)));
+        Self {
+            policy: std::cell::OnceCell::from(None),
+            drives: drive.into_iter().collect(),
         }
     }
 }
@@ -2184,50 +2436,123 @@ mod tests {
         fs::write(dir.join(r"sub\deep.bin"), [0u8; 500]).unwrap();
     }
 
+    /// Nothing is cancelled.
+    const GO_ON: &dyn Fn() -> bool = &|| false;
+
     #[test]
     fn folder_sizes_stop_listing_once_past_the_limit() {
         let sb = Scratch::new("treesize");
         sized_tree(&sb.0);
-        assert_eq!(tree_size(&sb.0), Some(1500));
-        assert_eq!(
-            tree_size_over(&sb.0, 1500),
-            Some(false),
-            "exactly the limit fits"
-        );
-        assert_eq!(tree_size_over(&sb.0, 1499), Some(true));
+        assert_eq!(tree_size(&sb.0, GO_ON), Some(1500));
+        let weigh = |room: u64| {
+            let weight = weigh(&sb.0, &fs::symlink_metadata(&sb.0).unwrap(), room, GO_ON);
+            assert!(weight.plain && weight.whole, "{weight:?}");
+            weight.bytes
+        };
+        assert_eq!(weigh(1500), 1500);
         // Past the limit at the third file of the top folder: no more of its files are counted,
         // and the subfolder (listed after it) never is.
-        assert_eq!(tree_size_upto(&sb.0, 250), Some(300));
-        assert_eq!(tree_size_over(&sb.0, 250), Some(true));
+        assert_eq!(weigh(250), 300);
+    }
+
+    /// A cancel is looked at before each folder inside an item, and what was counted by then isn't
+    /// taken for its size.
+    #[test]
+    fn a_cancel_ends_the_count_of_a_big_folder() {
+        let sb = Scratch::new("stopped");
+        sized_tree(&sb.0);
+        // Asked for the folder itself, then for `sub`.
+        let looks = std::cell::Cell::new(0);
+        let stop = || {
+            looks.set(looks.get() + 1);
+            looks.get() > 1
+        };
+        let meta = fs::symlink_metadata(&sb.0).unwrap();
+        let weight = weigh(&sb.0, &meta, u64::MAX, &stop);
+        assert_eq!((weight.bytes, weight.whole), (1000, false));
+        assert_eq!(looks.replace(0), 2);
+        assert_eq!(item_size(&sb.0, &meta, &stop), None);
+        assert_eq!(looks.get(), 2);
+    }
+
+    /// What sorting a delete read of its items is what the move would have read: the same size for
+    /// a file and a folder, none where the fast path measures none.
+    #[test]
+    fn sorting_reads_what_the_move_needs() {
+        let sb = Scratch::new("sorted");
+        sized_tree(&sb.0);
+        let cloud = sb.0.join("cloud");
+        fs::create_dir(&cloud).unwrap();
+        fs::write(cloud.join("online.bin"), [0u8; 50]).unwrap();
+        set_attributes(&cloud.join("online.bin"), 0x20 | 0x1000);
+        let paths = ["f0.bin", "sub", "cloud", "gone"].map(|name| sb.0.join(name));
+        let sorted = Limits::fixed(&sb.0, Some(10_000))
+            .sort(&paths, &crate::types::OpProgress::default())
+            .unwrap();
+        assert!(sorted.over.is_empty() && sorted.windows.is_empty());
+        for (item, path) in sorted.fits.iter().zip(&paths) {
+            assert_eq!(item.path, *path);
+            let now = fs::symlink_metadata(path)
+                .ok()
+                .map(|meta| item_size(path, &meta, GO_ON));
+            assert_eq!(item.read.as_ref().map(|read| read.size), now, "{path:?}");
+        }
+        let bytes: Vec<u64> = sorted.fits.iter().map(|item| item.bytes).collect();
+        assert_eq!(bytes, [100, 500, 50, 0]);
+    }
+
+    /// A drive with an item that can't be weighed is Windows' altogether, also for what comes
+    /// before that item; what is too big for its bin by itself isn't.
+    #[test]
+    fn one_item_that_cant_be_weighed_hands_its_drive_to_windows() {
+        let sb = Scratch::new("unsure");
+        sized_tree(&sb.0);
+        // A sync client's, 500 bytes: whether Windows counts them isn't known.
+        set_attributes(&sb.0.join(r"sub\deep.bin"), 0x20 | 0x1000);
+        fs::write(sb.0.join("big.bin"), [0u8; 600]).unwrap();
+        let paths = ["f0.bin", "big.bin", "sub", "f1.bin"].map(|name| sb.0.join(name));
+        let sorted = Limits::fixed(&sb.0, Some(550))
+            .sort(&paths, &crate::types::OpProgress::default())
+            .unwrap();
+        assert_eq!(sorted.over, [paths[1].clone()]);
         assert_eq!(
-            tree_size_over(&sb.0.join("missing"), 1),
-            None,
-            "can't be listed"
+            sorted.windows,
+            [paths[0].clone(), paths[2].clone(), paths[3].clone()]
         );
+        assert!(sorted.fits.is_empty());
     }
 
     #[test]
     fn items_over_the_drive_limit_are_too_big_for_the_bin() {
         let sb = Scratch::new("exceeds");
         sized_tree(&sb.0);
-        let root = drive_root(&sb.0).expect("%TEMP% is on a drive letter");
-        let limits = |limit: Option<u64>| Limits {
-            policy: std::cell::OnceCell::from(None),
-            drives: std::iter::once((root.clone(), limit)).collect(),
+        let alone = |limit: Option<u64>, item: &str| {
+            Limits::fixed(&sb.0, limit).take(&sb.0.join(item), None, GO_ON)
         };
-        let mut limits_1000 = limits(Some(1000));
-        assert!(limits_1000.exceeds_bin(&sb.0), "the folder's total is over");
-        assert!(!limits_1000.exceeds_bin(&sb.0.join("sub")), "500 fits");
-        assert!(!limits_1000.exceeds_bin(&sb.0.join("f0.bin")));
-        assert!(
-            limits(Some(99)).exceeds_bin(&sb.0.join("f0.bin")),
-            "a file over"
-        );
-        assert!(
-            !limits(None).exceeds_bin(&sb.0),
-            "an unknown limit leaves it to the engine"
-        );
-        assert!(!limits_1000.exceeds_bin(&sb.0.join("missing")), "gone");
+        assert_eq!(alone(Some(1499), ""), Fit::TooBig, "the folder's total");
+        assert_eq!(alone(Some(1500), ""), Fit::Bin(1500), "exactly the limit");
+        assert_eq!(alone(Some(1000), "sub"), Fit::Bin(500));
+        assert_eq!(alone(Some(99), "f0.bin"), Fit::TooBig, "a file");
+        assert_eq!(alone(None, "f0.bin"), Fit::Unsure, "an unknown limit");
+        assert_eq!(alone(Some(1000), "missing"), Fit::Bin(0), "gone");
+    }
+
+    /// #1132: Windows adds up what one delete gives it, and deletes all of it for good when that
+    /// is more than the bin holds, though each item would fit. Only what fits together is given
+    /// to it.
+    #[test]
+    fn items_that_fit_one_by_one_are_held_to_the_limit_together() {
+        let sb = Scratch::new("together");
+        sized_tree(&sb.0);
+        let file = |i: usize| sb.0.join(format!("f{i}.bin"));
+        let mut batch = Limits::fixed(&sb.0, Some(350));
+        for i in 0..3 {
+            assert_eq!(batch.take(&file(i), None, GO_ON), Fit::Bin(100), "{i}");
+        }
+        assert_eq!(batch.take(&file(3), None, GO_ON), Fit::TooBig);
+        // A size counted before is held to it the same.
+        assert_eq!(batch.take(&file(5), Some(50), GO_ON), Fit::Bin(50));
+        assert_eq!(batch.take(&file(6), Some(1), GO_ON), Fit::TooBig);
     }
 
     /// #1213: whatever a sync client manages stays with the engine, also when the reparse point is
@@ -2304,24 +2629,30 @@ mod tests {
         sized_tree(&sb.0);
         let offline = sb.0.join(r"sub\deep.bin");
         set_attributes(&offline, 0x20 | OFFLINE);
-        assert_eq!(tree_size(&sb.0), None);
-        assert_eq!(tree_size(&sb.0.join("sub")), None);
-        // The top folder's files make 1000 bytes, not past the limit yet, so `sub` is listed.
-        assert_eq!(tree_size_over(&sb.0, 1000), None);
+        assert_eq!(tree_size(&sb.0, GO_ON), None);
+        assert_eq!(tree_size(&sb.0.join("sub"), GO_ON), None);
 
-        let root = drive_root(&sb.0).expect("%TEMP% is on a drive letter");
-        let limits = |limit: u64| Limits {
-            policy: std::cell::OnceCell::from(None),
-            drives: std::iter::once((root.clone(), Some(limit))).collect(),
-        };
-        assert!(!limits(99).exceeds_bin(&offline), "the engine decides");
-        assert!(limits(99).exceeds_bin(&sb.0.join("f0.bin")), "a plain file");
-        assert!(!limits(1000).exceeds_bin(&sb.0), "the engine decides");
+        let take =
+            |limit: u64, path: &Path| Limits::fixed(&sb.0, Some(limit)).take(path, None, GO_ON);
+        let plain = sb.0.join("f0.bin");
+        assert_eq!(take(99, &offline), Fit::Unsure, "Windows asks if it must");
+        assert_eq!(take(99, &plain), Fit::TooBig);
+        // The top folder's files make 1000 bytes, not past the limit yet, so `sub` is listed.
+        assert_eq!(take(1000, &sb.0), Fit::Unsure, "Windows asks if it must");
+        assert_eq!(
+            take(1500, &sb.0),
+            Fit::Bin(1500),
+            "fits whatever is counted"
+        );
+        // With plain items after it too, which are never refused for its sake.
+        let mut batch = Limits::fixed(&sb.0, Some(550));
+        assert_eq!(batch.take(&offline, None, GO_ON), Fit::Bin(500));
+        assert_eq!(batch.take(&plain, None, GO_ON), Fit::Unsure);
 
         // Without the mark it is measured as before.
         set_attributes(&offline, 0x20);
-        assert_eq!(tree_size(&sb.0), Some(1500));
-        assert!(limits(1000).exceeds_bin(&sb.0));
+        assert_eq!(tree_size(&sb.0, GO_ON), Some(1500));
+        assert_eq!(take(1000, &sb.0), Fit::TooBig);
     }
 
     /// #1213: a file marked as a sync client's (offline here, with no reparse point, as an
@@ -3015,6 +3346,77 @@ mod tests {
         eprintln!("{} in the bin; purging them", binned.len());
         purge(&binned);
         assert_eq!(result, Ok(OpOutcome::Done));
+    }
+
+    /// What a delete costs where everything fits the bin: one file, 1,000 files, a folder of 20,000
+    /// files on its own and with a file beside it (#1132: several items are sized before any of
+    /// them moves). Run alone, with fast recycle on and off, before and after a change:
+    /// `cargo nextest run -p arke-platform --run-ignored only --no-capture
+    /// -E "test(everything_fits_timing)"`.
+    #[test]
+    #[ignore = "benchmark: writes files to %TEMP% and uses the Recycle Bin"]
+    #[expect(
+        clippy::print_stderr,
+        reason = "a benchmark run by hand prints its timings"
+    )]
+    fn everything_fits_timing() {
+        const ROUNDS: usize = 5;
+        // Folders of 200 files each.
+        let tree = |sb: &Sandbox, name: &str| {
+            let top = sb.0.join(name);
+            for folder in 0..100 {
+                let dir = top.join(format!("d{folder:03}"));
+                fs::create_dir_all(&dir).unwrap();
+                for i in 0..200 {
+                    fs::write(dir.join(format!("f{i:03}.txt")), b"x").unwrap();
+                }
+            }
+            top
+        };
+        let timed =
+            |what: &str, rounds: usize, fast: bool, make: &dyn Fn(&Sandbox) -> Vec<PathBuf>| {
+                let mut took = Vec::new();
+                for _ in 0..rounds {
+                    let sb = Sandbox::new("fits");
+                    let paths = make(&sb);
+                    set_enabled(fast);
+                    let progress = std::sync::Arc::default();
+                    let started = std::time::Instant::now();
+                    let (result, _) = crate::windows::fileops::perform_tracked(
+                        &FileOp::Delete {
+                            paths,
+                            recycle: true,
+                        },
+                        None,
+                        &progress,
+                    );
+                    took.push(started.elapsed());
+                    assert!(matches!(result, Ok(OpOutcome::Done)));
+                    purge(&recycled_from(&sb.0));
+                }
+                took.sort();
+                eprintln!(
+                    "{what}, fast recycle {}: median {:?}, best {:?}",
+                    if fast { "on" } else { "off" },
+                    took[took.len() / 2],
+                    took[0]
+                );
+            };
+        for fast in [true, false] {
+            timed("1 file", ROUNDS, fast, &|sb| loose_files(sb, "fits", 1));
+            timed("1,000 files", ROUNDS, fast, &|sb| {
+                loose_files(sb, "fits", 1_000)
+            });
+        }
+        // The engine visits every file itself, which is what fast recycle is there to avoid.
+        timed("a folder of 20,000 files", 3, true, &|sb| {
+            vec![tree(sb, "arke-test-many")]
+        });
+        timed("that folder and a file", 3, true, &|sb| {
+            let mut paths = loose_files(sb, "fits", 1);
+            paths.push(tree(sb, "arke-test-many"));
+            paths
+        });
     }
 
     /// The same kind of delete through the Windows engine, for comparison (fewer files: the

@@ -1,5 +1,5 @@
-//! What the window does when asked: renaming, the attribute check boxes, the quick actions,
-//! the checksum and closing.
+//! What the window does when asked: the attribute check boxes, the quick actions, the checksum
+//! and closing. Renaming is in `rename.rs`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,56 +10,11 @@ use arke_core::takeover::Target;
 use gpui::{App, Context, Window};
 
 use super::hash::hash_file;
-use super::{CloseProperties, Counting, HashState, Msg, Properties, Tri, is_drive_root};
+use super::{CloseProperties, Counting, HashState, Msg, Properties, Tri};
 use crate::explorer::{Explorer, spawn_thread};
 use crate::settings::SettingsStore;
-use crate::shell::{FileOp, OpOutcome};
 
 impl Properties {
-    // ───────────────────────────── Name ─────────────────────────────
-
-    pub(super) fn revert_name(&mut self, cx: &mut Context<Self>) {
-        let name = self.name.clone();
-        self.name_input
-            .update(cx, |input, cx| input.set_text(name, cx));
-        self.name_error = None;
-        cx.notify();
-    }
-
-    /// Renames to what is typed, if that is a change.
-    pub(super) fn commit_name(&mut self, cx: &mut Context<Self>) {
-        let Some(row) = self.single().filter(|r| !is_drive_root(&r.path)) else {
-            return;
-        };
-        let typed = self.name_input.read(cx).text().trim().to_owned();
-        if typed.is_empty() || typed == self.name {
-            return;
-        }
-        if let Some(problem) = crate::explorer::commit_problem(&typed) {
-            self.name_error = Some(problem.to_string());
-            cx.notify();
-            return;
-        }
-        let from = row.path.clone();
-        let to = from.with_file_name(&typed);
-        let op = FileOp::Rename {
-            path: from,
-            new_name: typed,
-        };
-        let shell = Arc::clone(&self.services.shell);
-        let tx = self.tx.clone();
-        spawn_thread("properties-rename", move || {
-            let (result, undo) = shell.file_op_undoable(&op, None);
-            let result = match result {
-                Ok(OpOutcome::Done) => Ok(undo),
-                // Cancelled in Windows' own dialog (a name that is taken, say): nothing changed.
-                Ok(OpOutcome::Cancelled) => return,
-                Err(err) => Err(err.to_string()),
-            };
-            let _ = tx.send(Msg::Renamed { op, to, result });
-        });
-    }
-
     // ───────────────────────────── Attributes ─────────────────────────────
 
     pub(crate) fn attribute(&self, bit: u32) -> Tri {
@@ -182,13 +137,10 @@ impl Properties {
 
     /// Shows `path` in Arke: its folder in the window used last, with the item selected.
     pub(crate) fn reveal(path: &Path, cx: &mut Context<Self>) {
-        let (folder, select) = match (path.parent(), path.file_name()) {
-            (Some(parent), Some(name)) => (
-                parent.to_path_buf(),
-                vec![Arc::<str>::from(name.to_string_lossy().as_ref())],
-            ),
-            _ => (path.to_path_buf(), Vec::new()),
-        };
+        let (folder, select) = arke_core::path::folder_and_name(path).map_or_else(
+            || (path.to_path_buf(), Vec::new()),
+            |(folder, name)| (folder, vec![Arc::from(name)]),
+        );
         cx.defer(move |cx| show_in_arke(folder, select, false, cx));
     }
 
@@ -223,7 +175,7 @@ impl Properties {
         let text = self
             .targets
             .iter()
-            .map(|(p, _)| format!("\"{}\"", p.display()))
+            .map(|(p, _)| format!("\"{}\"", arke_core::path::shown_text(p)))
             .collect::<Vec<_>>()
             .join("\r\n");
         self.copy_text(text);

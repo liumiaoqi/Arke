@@ -379,13 +379,13 @@ pub(crate) static COMMANDS: &[Command] = &[
     ),
     command!(
         files "undo",
-        EXPLORER,
+        crate::explorer::ops::UNDO_CONTEXTS,
         ["ctrl-z"],
         crate::explorer::ops::UndoFileOp
     ),
     command!(
         files "redo",
-        EXPLORER,
+        crate::explorer::ops::UNDO_CONTEXTS,
         ["ctrl-y", "ctrl-shift-z"],
         crate::explorer::ops::RedoFileOp
     ),
@@ -541,6 +541,62 @@ pub(crate) fn keys_of(command: &Command, overrides: &Overrides) -> Vec<String> {
 /// The key shown for `command`: its first one.
 pub(crate) fn shown_key(command: &Command, overrides: &Overrides, cx: &App) -> Option<String> {
     keys_of(command, overrides).first().map(|k| display(k, cx))
+}
+
+/// The key command `id` has now, as shown, for a text that names it (`None`: the user cleared
+/// its keys, or there is no such command). Costs a lookup and no copy of the changes.
+pub(crate) fn key_now(id: &str, cx: &App) -> Option<String> {
+    let command = find(id)?;
+    match SettingsStore::try_global(cx) {
+        Some(store) => shown_key(command, &store.read(cx).settings.shortcuts, cx),
+        None => shown_key(command, &Overrides::new(), cx),
+    }
+}
+
+/// [`key_now`] as a text that lives for good, for the rows of a menu (their shortcut column holds
+/// `&'static str`). Each distinct key is kept once, so what leaks is the few keys a user ever gave.
+pub(crate) fn key_static(id: &str, cx: &App) -> Option<&'static str> {
+    static KEPT: parking_lot::Mutex<std::collections::BTreeSet<&'static str>> =
+        parking_lot::Mutex::new(std::collections::BTreeSet::new());
+    let shown = key_now(id, cx)?;
+    let text = {
+        let mut kept = KEPT.lock();
+        if let Some(text) = kept.get(shown.as_str()) {
+            *text
+        } else {
+            let text: &'static str = Box::leak(shown.into_boxed_str());
+            kept.insert(text);
+            text
+        }
+    };
+    Some(text)
+}
+
+/// `label` followed by the key command `id` has now, in the brackets the language uses ("Back
+/// (Alt+Left)"); the label alone when the user cleared its keys.
+pub(crate) fn with_key(label: impl std::fmt::Display, id: &str, cx: &App) -> String {
+    with_key_in(label, id, &rust_i18n::locale(), cx)
+}
+
+/// [`with_key`] with the brackets of `locale`, for a text made in another language than the one
+/// shown.
+pub(crate) fn with_key_in(
+    label: impl std::fmt::Display,
+    id: &str,
+    locale: &str,
+    cx: &App,
+) -> String {
+    let label = label.to_string();
+    match key_now(id, cx) {
+        Some(shortcut) => t!(
+            "key.with",
+            locale = locale,
+            label = label,
+            shortcut = shortcut
+        )
+        .into_owned(),
+        None => label,
+    }
 }
 
 /// `ctrl-shift-p` as `Ctrl+Shift+P`. A key Windows reports as the shifted symbol (`ctrl-_`, which
@@ -833,6 +889,19 @@ mod global_tests {
         assert!(!assignable_to(global, &key("shift-delete")));
         assert!(assignable_to(global, &key("ctrl-alt-f")));
         assert!(assignable_to(global, &key("win-space")));
+    }
+
+    /// #1688: Windows hands over the character Shift made (`>`) with Shift gone, so Alt+Shift+.
+    /// arrives as `alt->`. It has to be a key the system can register, like Ctrl+Alt+. is.
+    #[test]
+    fn the_global_command_takes_alt_shift_with_punctuation() {
+        let global = find("global_search").unwrap();
+        for pressed in [
+            "alt->", "alt-<", "alt-\"", "alt-?", "alt-:", "alt-_", "alt-+",
+        ] {
+            assert!(assignable_to(global, &key(pressed)), "{pressed}");
+        }
+        assert!(assignable_to(global, &key("ctrl-alt-.")));
     }
 }
 

@@ -21,10 +21,12 @@
 //! - `render.rs`: drawing the levels, each in a popup window of its own;
 //! - `commands.rs`: running what was picked;
 //! - `windows_menu.rs`: the Windows menu under "Show more options" and pinned commands;
+//! - `recall.rs`: its items as they were the last time, drawn until it is read;
 //! - `new_types.rs`: the file types under a folder's "New";
 //! - `open_with.rs`: a file's "Open with" submenu and the apps it lists;
 //! - `archive.rs`: compressing and extracting;
-//! - `side.rs`: the submenus of the sidebar's and Home's own menus.
+//! - `side.rs`: the menus of folders and files outside the file list (the sidebar, Home, the path
+//!   bar), made as the list's are, and the submenus of the window's own menus.
 
 use rust_i18n::t;
 use std::cell::RefCell;
@@ -52,7 +54,9 @@ mod lazy;
 mod new_types;
 mod open_with;
 mod parts;
+mod recall;
 mod render;
+mod sample;
 mod side;
 mod windows_menu;
 use access::own_access;
@@ -60,10 +64,17 @@ pub(crate) use access::{Cues, assign_access};
 #[cfg(test)]
 use access::{button_key, button_text_access, drawn_text};
 pub(crate) use archive::Archives;
+pub(super) use keys::SUBMENU_DELAY;
 pub(crate) use parts::ShellMenuEvent;
 use render::footer_start;
-pub(crate) use render::{access_key_text, access_text, submenu_chevron};
-pub(crate) use side::{SideMenu, SideRow, SideRows};
+pub(crate) use render::{
+    access_key_text, access_text, action_label, action_room, submenu_chevron, widest,
+};
+pub(crate) use sample::sample as menu_sample;
+pub(crate) use sample::{
+    MenuKind, Owner as MenuOwner, Shown, ShownButton, ShownRow, built_layout as menu_built_layout,
+};
+pub(crate) use side::{PlaceMenu, SideMenu, SideRow};
 #[cfg(test)]
 use windows_menu::entry_pin;
 pub(crate) use windows_menu::pin_is_submenu;
@@ -150,11 +161,15 @@ pub(crate) enum MenuCommand {
     DropDelete,
     DropCancel,
     Open,
+    /// Archives: into them here, or several each in a tab, whatever their program is (#515).
+    OpenAsFolder,
     OpenInNewTab,
     /// Folder: open it in the other side of a split tab, splitting the tab when it isn't.
     OpenInSplit,
     ExtractToFolder,
     ExtractHere,
+    /// In an archive: all of it, into a new folder beside the archive.
+    ExtractAll,
     Cut,
     Copy,
     Paste,
@@ -251,6 +266,9 @@ pub(crate) enum MenuCommand {
     /// A pinned Windows command known to show here, drawn before its source has answered
     /// (#278), by index in the menu's `coming` list. Clicked, it runs once the source is in.
     PinPending(usize),
+    /// An item of another program as it was the last time, in this place among them, drawn until
+    /// the real one is read (`recall.rs`). Clicked, that one runs then.
+    Recalled(usize),
     /// Cloud files: toggle "Always keep on this device".
     KeepOnDevice,
     /// Windows "Open with" dialog.
@@ -287,7 +305,8 @@ pub(crate) enum MenuCommand {
     CopyText,
     /// The preview's text menu: select all of the text.
     SelectAllText,
-    /// Row of a submenu of the sidebar's or Home's own menu, which the window runs (`side.rs`).
+    /// A row of the window's that the file list's menus have no command for, by its place among
+    /// the rows given (`side.rs`); the window runs it.
     Side(usize),
 }
 
@@ -317,8 +336,9 @@ pub(crate) fn app_name(exe: &std::path::Path) -> String {
     )
 }
 
-/// Icons for Arke's own commands (every item has one, like the Windows 11 menu).
-const fn glyph_for(command: MenuCommand) -> Option<Icon> {
+/// Icons for Arke's own commands (every item has one, like the Windows 11 menu), in the menus
+/// outside the file list too.
+pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
     use MenuCommand as C;
     Some(match command {
         C::Open => Icon::Open,
@@ -337,7 +357,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Undo => Icon::Undo,
         C::Redo => Icon::Redo,
         C::OpenTerminal => Icon::Terminal,
-        C::Compress => Icon::Zip,
+        C::Compress | C::ExtractAll => Icon::Zip,
         C::Refresh => Icon::Refresh,
         C::ViewDetails => Icon::ViewList,
         C::ViewList => Icon::ViewFlow,
@@ -352,7 +372,9 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::ImportSettings => Icon::Settings,
         C::SetBackground => Icon::Image,
         C::KeepOnDevice => Icon::Drive,
-        C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,
+        C::OpenAsFolder | C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => {
+            Icon::Folder
+        }
         C::ToggleSearchNetwork | C::SearchInFolder => Icon::Search,
         C::FreeUpSpace => Icon::Cloud,
         C::AddToShelf => Icon::Shelf,
@@ -388,6 +410,64 @@ fn drop_shadowed_button_keys(entries: &mut [MenuEntry]) {
                     item.access = None;
                 }
             }
+        }
+    }
+}
+
+/// The command (`commands.rs`) a menu row does as well as its key does, for the rows whose key the
+/// user can change. The shortcut column shows that key as it is now, or none. A row not here keeps
+/// the key it is built with: one that can't change (Enter opens, Alt+Enter is Properties).
+pub(crate) const fn command_id(command: MenuCommand) -> Option<&'static str> {
+    use MenuCommand as C;
+    Some(match command {
+        C::ViewDetails => "view_details",
+        C::ViewList => "view_list",
+        C::ViewPhotos => "view_photos",
+        C::ToggleSync => "toggle_sync_browsing",
+        C::ToggleCompare => "compare_folders",
+        C::Paste => "paste",
+        C::Undo => "undo",
+        C::Redo => "redo",
+        C::Refresh => "refresh",
+        C::OpenInNewTab => "open_in_new_tab",
+        C::CopyToPeer => "copy_to_peer",
+        C::MoveToPeer => "move_to_peer",
+        C::AddToShelf => "add_to_shelf",
+        C::CopyPath => "copy_as_path",
+        C::EditAddress => "focus_path_bar",
+        C::NewFolder => "new_folder",
+        C::Cut => "cut",
+        C::Copy => "copy",
+        C::Rename => "rename",
+        C::Delete => "delete",
+        _ => return None,
+    })
+}
+
+/// What a row is built with where it shows the key of its command on the right: the place that
+/// makes the row says so (`item(label, KEYED, command)`), and [`show_keys`] fills it in when the
+/// menu is made. A row built with `None` shows no key, as one built with a key written in.
+pub(crate) const KEYED: Option<&'static str> = Some("\u{1}");
+
+/// Puts the key each [`KEYED`] row's command has now in its shortcut column: a lookup for a row,
+/// made when the menu is built, never while it is drawn.
+pub(crate) fn show_keys(entries: &mut [MenuEntry], cx: &App) {
+    fn key_row(item: &mut MenuItem, cx: &App) {
+        if item.shortcut == KEYED {
+            item.shortcut =
+                command_id(item.command).and_then(|id| crate::commands::key_static(id, cx));
+        }
+    }
+    for entry in entries {
+        match entry {
+            MenuEntry::Item(item) => key_row(item, cx),
+            MenuEntry::Submenu { children, .. } => show_keys(children, cx),
+            MenuEntry::Actions(items) => {
+                for item in items {
+                    key_row(item, cx);
+                }
+            }
+            MenuEntry::Separator => {}
         }
     }
 }
@@ -668,6 +748,19 @@ fn checked_item(
     }
 }
 
+/// [`checked_item`], greyed out unless `enabled`.
+fn checked_item_if(
+    label: impl Into<Label>,
+    command: MenuCommand,
+    checked: bool,
+    enabled: bool,
+) -> MenuEntry {
+    match checked_item(label, None, command, checked) {
+        MenuEntry::Item(item) => MenuEntry::Item(MenuItem { enabled, ..item }),
+        other => other,
+    }
+}
+
 /// Disabled text-only row ("Loading...", "No other options").
 fn placeholder(label: impl Into<SharedString>) -> MenuEntry {
     MenuEntry::Item(text_row(
@@ -746,8 +839,9 @@ pub(crate) struct ContextMenu {
     /// The request the whole Windows menu came in for, once it is in: a command pinned from it
     /// learns its source at once (`toggle_shell_pin`).
     whole_request: Option<u64>,
-    /// The whole Windows menu came in only partly read ([`ShellMenu::partial`]): a pinned command
-    /// missing from it may still be there, so it doesn't decide which pinned rows go (#278).
+    /// The whole Windows menu came in only partly read ([`ShellMenu::partial`]), and not just for
+    /// submenus still to fill: any pinned command missing from it may still be there, so it
+    /// doesn't decide which pinned rows are greyed (#278).
     ///
     /// [`ShellMenu::partial`]: crate::shell::ShellMenu::partial
     whole_partial: bool,
@@ -781,8 +875,9 @@ pub(crate) struct ContextMenu {
     /// "More options" ends with the one-time line about its pins; set once it has been shown.
     pin_hint: bool,
     pin_hint_shown: std::cell::Cell<bool>,
-    /// Number of pinned Windows commands placed directly above "Show more options".
-    pinned_rows: usize,
+    /// Where the pinned Windows commands are drawn among Arke's rows, before "Show more options"
+    /// (`windows_menu::PinSpot`): one spot right above it unless the layout places them.
+    pin_spots: Vec<windows_menu::PinSpot>,
     /// Single extensions' menus read for pinned commands, by session, while they are held.
     parts: Vec<(u64, Vec<MenuEntry>)>,
     /// Id those were asked for with (the whole menu's request).
@@ -804,8 +899,20 @@ pub(crate) struct ContextMenu {
     /// Pinned commands known to show here (registry and packaged-app commands), drawn as soon
     /// as that is known, before their sources answer, so the menu doesn't move (#278).
     pub(super) coming: Vec<String>,
+    /// The ones of `coming` from packaged apps whose own source hasn't answered: the whole
+    /// Windows menu may leave them out, so it doesn't decide about them.
+    apart: Vec<String>,
+    /// Pinned commands that were in `coming` and aren't offered this time: their rows stay where
+    /// they are, greyed.
+    gone_pins: Vec<String>,
+    /// Other programs' items Settings leaves out of the main menu, by name; none with Shift held.
+    hidden_items: Vec<String>,
     /// A pinned row clicked before its source answered: run when it is in.
     pending: Option<String>,
+    /// Other programs' items as the last menu for the same kind of item had them (`recall.rs`).
+    recall: Option<recall::Recall>,
+    /// The rows that came or moved last, where a click may be meant for another one.
+    moved: std::cell::Cell<Option<recall::Moved>>,
     /// A file's "Open with" submenu (#821): the apps Windows offers for its type, by place
     /// (`OpenWithType`), once read; read when the submenu first opens.
     type_apps: Vec<crate::shell::TypeApp>,
@@ -813,6 +920,10 @@ pub(crate) struct ContextMenu {
     type_apps_asked: bool,
     /// Differs per menu open; used as the animation id so only a new menu replays the entrance.
     serial: u64,
+    /// When it was made, and whether its first level was drawn since: for the log (debug), which
+    /// says how long each part of a menu took to come.
+    made: std::time::Instant,
+    drawn: std::cell::Cell<bool>,
     /// Last input was keyboard: when submenu items arrive late, keyboard users get the first item
     /// selected.
     keyboard: bool,
@@ -827,15 +938,16 @@ pub(crate) struct ContextMenu {
     /// the Windows menu comes in) is told of a hover that nobody made, and "More options" opened
     /// by itself (#601).
     pointer_moved: bool,
-    /// A submenu of the sidebar's or Home's own menu, whose first level is drawn there
-    /// (`side.rs`).
+    /// A submenu of one of the window's own menus, whose first level is drawn there (`side.rs`).
     side: Option<SideMenu>,
-    /// Arke commands the menu has rows for under other names (the window's own rows, which run
-    /// there): Windows' rows for them are left out, as for the ones in `entries`.
+    /// Arke commands whose rows of Windows' are left out although the menu may not have them
+    /// itself, as for the ones in `entries` (`side.rs`).
     covers: Vec<MenuCommand>,
-    /// A menu of the window's, drawn whole here (`side.rs`): the window keeps its keys, since
-    /// this pane may be under a page.
+    /// A menu of a place outside the file list (`side.rs`): the window runs its rows and keeps its
+    /// keys, since this pane may be under a page.
     by_window: bool,
+    /// What had the keyboard when such a menu opened: it goes back there.
+    back: Option<FocusHandle>,
 }
 
 /// A pane's context menu through its life: made on a right press, shown on the release, and
@@ -863,9 +975,9 @@ impl EarlyMenu {
     /// Whether `event` is for this menu's Windows menu or its sources.
     fn wants(&self, event: &ShellMenuEvent) -> bool {
         match event {
-            ShellMenuEvent::Whole { request, .. } | ShellMenuEvent::Packaged { request, .. } => {
-                self.menu.shell_request == Some(*request)
-            }
+            ShellMenuEvent::Whole { request, .. }
+            | ShellMenuEvent::Packaged { request, .. }
+            | ShellMenuEvent::PackagedDone { request } => self.menu.shell_request == Some(*request),
             ShellMenuEvent::Coming { request, .. } | ShellMenuEvent::Part { request, .. } => {
                 self.menu.parts_request == Some(*request)
             }
@@ -880,9 +992,15 @@ impl ContextMenu {
         mut entries: Vec<MenuEntry>,
         focus: FocusHandle,
         targets: Vec<(PathBuf, bool)>,
+        list_keys: Option<&App>,
     ) -> Self {
         // Every menu variant (single, multi, background) gets icons.
         decorate(&mut entries);
+        // The list's menus show the keys of the list's commands. The menus of places (sidebar,
+        // favorites, tiles, network) don't: Ctrl+C there isn't about that row.
+        if let Some(cx) = list_keys {
+            show_keys(&mut entries, cx);
+        }
         Self {
             position,
             owner: None,
@@ -913,7 +1031,7 @@ impl ContextMenu {
             pin_flash: false,
             pin_hint: false,
             pin_hint_shown: std::cell::Cell::new(false),
-            pinned_rows: 0,
+            pin_spots: Vec::new(),
             parts: Vec::new(),
             parts_request: None,
             drop_request: None,
@@ -923,10 +1041,17 @@ impl ContextMenu {
             new_list: None,
             packaged: Vec::new(),
             coming: Vec::new(),
+            apart: Vec::new(),
+            gone_pins: Vec::new(),
+            hidden_items: Vec::new(),
             pending: None,
+            recall: None,
+            moved: std::cell::Cell::new(None),
             type_apps: Vec::new(),
             type_apps_asked: false,
             serial: NEXT_MENU.fetch_add(1, Ordering::Relaxed),
+            made: std::time::Instant::now(),
+            drawn: std::cell::Cell::new(false),
             keyboard: false,
             cues: Cues::default(),
             geometry: Rc::default(),
@@ -936,7 +1061,18 @@ impl ContextMenu {
             side: None,
             covers: Vec::new(),
             by_window: false,
+            back: None,
         }
+    }
+
+    /// Notes in the log (debug) that the menu got to `mark`, and how long after it was made: what
+    /// to look for when a menu is slow, without naming the item it is for.
+    fn mark(&self, mark: &str) {
+        log::debug!(
+            "menu {}: {mark}, {} ms",
+            self.serial,
+            self.made.elapsed().as_millis()
+        );
     }
 
     /// The scroll handle of `level`, made on first use.
@@ -1026,6 +1162,22 @@ impl ContextMenu {
             .get(ix)
             .and_then(entry_pin)
             .map(str::to_owned)
+    }
+
+    /// Test helper: how the top level's rows and icon buttons look beside their text: each one's
+    /// label, icon and the key on its right.
+    #[cfg(test)]
+    pub(crate) fn looks(&self) -> Vec<(String, Option<Icon>, Option<&'static str>)> {
+        let item = |i: &MenuItem| (i.label.to_string(), i.glyph, i.shortcut);
+        self.entries
+            .iter()
+            .flat_map(|e| match e {
+                MenuEntry::Item(i) => vec![item(i)],
+                MenuEntry::Submenu { label, glyph, .. } => vec![(label.to_string(), *glyph, None)],
+                MenuEntry::Actions(items) => items.iter().map(item).collect(),
+                MenuEntry::Separator => Vec::new(),
+            })
+            .collect()
     }
 
     /// Test helper: checked items at the top level.

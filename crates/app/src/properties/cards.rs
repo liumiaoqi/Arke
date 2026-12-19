@@ -451,7 +451,8 @@ impl Properties {
     }
 
     fn opens_with_row(&self, cx: &mut Context<Self>) -> Option<CardRow> {
-        self.single().filter(|r| !r.entry.is_dir_like())?;
+        self.single()
+            .filter(|r| !r.entry.is_dir_like() && !self.is_archived())?;
         let app = self
             .loaded
             .as_ref()
@@ -673,7 +674,10 @@ impl Properties {
         if info.entries.len() > MAX_ACES {
             rows.push(field(
                 String::new(),
-                text_value("props-acl-more", format!("+{}", info.entries.len() - MAX_ACES)),
+                text_value(
+                    "props-acl-more",
+                    format!("+{}", info.entries.len() - MAX_ACES),
+                ),
                 ROW_H,
             ));
         }
@@ -725,7 +729,11 @@ impl Properties {
                 rows.push(field(label, text_value(id, value.clone()), ROW_H));
             }
         }
-        Some(card(Icon::Settings, t!("props.signature").into_owned(), rows))
+        Some(card(
+            Icon::Settings,
+            t!("props.signature").into_owned(),
+            rows,
+        ))
     }
 
     /// The Open handles card: which programs have the item open (the Restart Manager), and the
@@ -782,11 +790,13 @@ impl Properties {
                             .text_size(theme::fs_12())
                             .child(command),
                     )
-                    .child(Button::new("props-handles-copy", t!("props.hash_copy")).on_click(
-                        cx.listener(move |this, _: &ClickEvent, _, _| {
-                            this.copy_text(copy.clone());
-                        }),
-                    ))
+                    .child(
+                        Button::new("props-handles-copy", t!("props.hash_copy")).on_click(
+                            cx.listener(move |this, _: &ClickEvent, _, _| {
+                                this.copy_text(copy.clone());
+                            }),
+                        ),
+                    )
                     .into_any_element(),
                 ROW_H,
             ));

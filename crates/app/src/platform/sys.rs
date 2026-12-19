@@ -89,11 +89,11 @@ pub(crate) use super::port::sys::serve_window_requests;
 #[cfg(not(windows))]
 pub(crate) use super::port::sys::windows_front_to_back;
 #[cfg(not(windows))]
-pub(crate) use super::port::sys::{bring_to_front, move_window, restore_window};
+pub(crate) use super::port::sys::{bring_to_front, move_window, restore_window, stack_windows};
 #[cfg(windows)]
 pub(crate) use super::windows::windows_front_to_back;
 #[cfg(windows)]
-pub(crate) use super::windows::{bring_to_front, move_window, restore_window};
+pub(crate) use super::windows::{bring_to_front, move_window, restore_window, stack_windows};
 #[cfg(windows)]
 pub(crate) use gpui_windows::set_copydata_handler as serve_window_requests;
 // What the UI thread is busy with, as the message loop marks it, for the stall log (`ui_stall.rs`;
@@ -181,6 +181,12 @@ pub(crate) use super::windows::is_virtual_drop;
 pub(crate) use super::port::sys::{drop_for_shell, is_shell_drop};
 #[cfg(windows)]
 pub(crate) use super::windows::{drop_for_shell, is_shell_drop};
+// A program's placeholder folders let go on a folder: copied through the shell's copy engine before
+// the drop returns, for the program's copy hook to see where (#699)
+#[cfg(not(windows))]
+pub(crate) use super::port::sys::copy_placeholders;
+#[cfg(windows)]
+pub(crate) use super::windows::placeholders::copy_placeholders;
 // The menu host's side of a drop for the shell: dropping the marshaled data object on the folder
 #[cfg(windows)]
 pub(crate) use super::windows::shell_drop::drop_on_folder as drop_marshaled_on_folder;
@@ -222,6 +228,12 @@ pub(crate) use super::port::sys::dropped_with_right_button;
 pub(crate) use super::windows::dropped_with_right_button;
 #[cfg(all(windows, test))]
 pub(crate) use super::windows::set_right_button_drop;
+// Tests: what the drag from another program allows (copy, move, link)
+#[cfg(all(windows, test))]
+pub(crate) use super::windows::set_drop_allowed;
+// Tests: the copies of a program's placeholder folders through the shell, recorded instead of made
+#[cfg(all(windows, test))]
+pub(crate) use super::windows::placeholders::{record_placeholder_copies, take_placeholder_copies};
 // Tests: what the cursor of a drag from another program last showed
 #[cfg(all(windows, test))]
 pub(crate) use super::windows::take_shown_drop_effect;
@@ -271,6 +283,19 @@ pub(crate) use super::unported::sys::{report_drives, report_security};
 pub(crate) use arke_platform::windows::diagnostics::{
     drives as report_drives, security as report_security,
 };
+// More of what a problem report says about the PC: the full Windows version, the libraries in
+// Arke's process that Microsoft didn't publish, and the monitors' and Arke's window's scaling
+#[cfg(not(windows))]
+pub(crate) use super::unported::sys::{report_display, report_edition, report_modules};
+#[cfg(windows)]
+pub(crate) use arke_platform::windows::system_report::{
+    display as report_display, edition as report_edition, foreign_modules as report_modules,
+};
+// What a drive letter is (`GetDriveTypeW`'s number), for the log's account of a failed operation
+#[cfg(not(windows))]
+pub(crate) use super::unported::sys::drive_type;
+#[cfg(windows)]
+pub(crate) use arke_platform::windows::diagnostics::drive_type_of as drive_type;
 
 // Tests: a temp folder whose path is longer than `MAX_PATH`, and the profile folder's label.
 #[cfg(all(windows, test))]

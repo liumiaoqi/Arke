@@ -332,6 +332,89 @@ fn a_heic_picture_previews_what_windows_makes(cx: &mut TestAppContext) {
     assert!(rows.iter().all(|(key, _)| *key != dimensions), "{rows:?}");
 }
 
+/// A JPEG XL picture previews what Windows makes of it, and shows the file's own size, which
+/// Windows' picture doesn't have: it is read from the file's header (#1657, #1661). A file whose
+/// header can't be read shows no picture, and no size that isn't its own.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn a_jpeg_xl_picture_previews_with_its_own_size(cx: &mut TestAppContext) {
+    let dir = r"C:\pics1661";
+    let fs = FakeFs::new();
+    // A bare codestream: a height of 30 eights (240), the ratio 4:3 for the width.
+    fs.set_content(format!(r"{dir}\good.jxl"), vec![0xFF, 0x0A, 0xFB, 0x02]);
+    fs.set_content(format!(r"{dir}\torn.jxl"), vec![0xFF, 0x0A, 0xFB]);
+    // One Windows makes no picture of, as on a PC without its extension for them.
+    fs.set_content(
+        format!(r"{dir}\broken-codec.jxl"),
+        vec![0xFF, 0x0A, 0xFB, 0x02],
+    );
+    fs.insert_dir(
+        dir,
+        vec![
+            Entry::new("broken-codec.jxl", EntryKind::File, 4, None, 0),
+            Entry::new("good.jxl", EntryKind::File, 4, None, 0),
+            Entry::new("torn.jxl", EntryKind::File, 3, None, 0),
+        ],
+    );
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), dir);
+    wait_until(cx, &view, "load", loaded(dir));
+    view.update(cx, |v, cx| {
+        v.display.preview_pane = true;
+        cx.notify();
+    });
+    cx.simulate_keystrokes("down");
+    wait_until_app(cx, &view, "its size said without a picture", |v, cx| {
+        v.preview.read(cx).media_shown().is_some()
+    });
+    assert!(view.update(cx, |v, cx| matches!(
+        v.preview.read(cx).shown().map(|p| &p.body),
+        Some(PreviewBody::Nothing)
+    )));
+    assert_eq!(
+        info_value(cx, &t!("preview.dimensions")).as_deref(),
+        Some("320 × 240")
+    );
+    cx.simulate_keystrokes("down");
+    wait_until_app(cx, &view, "previewed", |v, cx| {
+        previewed(v, cx)
+            && v.preview
+                .read(cx)
+                .shown()
+                .is_some_and(|p| p.path.ends_with("good.jxl"))
+    });
+    assert!(view.update(cx, |v, cx| matches!(
+        v.preview.read(cx).shown().map(|p| &p.body),
+        Some(PreviewBody::Image {
+            width: 320,
+            height: 240,
+            ..
+        })
+    )));
+    assert!(
+        shell
+            .video_thumbs
+            .lock()
+            .contains(&PathBuf::from(r"C:\pics1661\good.jxl"))
+    );
+    assert_eq!(
+        info_value(cx, &t!("preview.dimensions")).as_deref(),
+        Some("320 × 240")
+    );
+
+    cx.simulate_keystrokes("down");
+    wait_until_app(cx, &view, "the torn file previewed", |v, cx| {
+        v.preview.read(cx).shown().is_some_and(|p| {
+            p.path.ends_with("torn.jxl") && !matches!(p.body, PreviewBody::Loading(_))
+        })
+    });
+    assert!(view.update(cx, |v, cx| matches!(
+        v.preview.read(cx).shown().map(|p| &p.body),
+        Some(PreviewBody::Nothing)
+    )));
+    assert_eq!(info_value(cx, &t!("preview.dimensions")), None);
+}
+
 /// Put a video into the loading state (past the grace period) and keep the real load from
 /// replacing it.
 fn video_loading(view: &Entity<Explorer>, cx: &mut VisualTestContext) {
@@ -443,6 +526,64 @@ fn a_folder_keeps_its_details_beside_its_contents(cx: &mut TestAppContext) {
         Some(PreviewBody::Folder { .. })
     )));
     assert_eq!(bounds(cx, "pane-info-value-0"), loading, "details stay put");
+}
+
+/// A previewed folder lists what its own listing would: dot names only while they don't count as
+/// hidden or hidden items are shown, and protected system files only with their own setting. It is
+/// listed again when the settings change.
+#[gpui::test]
+fn a_previewed_folder_hides_what_the_list_would(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\p", vec![dir("docs")]);
+    fs.insert_dir(
+        Path::new(r"C:\p").join("docs"),
+        vec![
+            file(".env", 1),
+            Entry::new("hidden.txt", EntryKind::File, 1, None, 0x2),
+            file("plain.txt", 1),
+            Entry::new("system.ini", EntryKind::File, 1, None, 0x6),
+        ],
+    );
+    let (view, cx) = setup(cx, fs, Arc::new(FakeShell::default()), r"C:\p");
+    wait_until(cx, &view, "load", loaded(r"C:\p"));
+    cx.simulate_resize(gpui::size(px(1200.), px(900.)));
+    let change = |cx: &mut VisualTestContext, show_hidden: bool, show_protected: bool| {
+        cx.update(|_, cx| {
+            crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+                s.update(
+                    |st| {
+                        st.preview_pane = true;
+                        st.hide_dotfiles = true;
+                        st.show_hidden = show_hidden;
+                        st.show_protected = show_protected;
+                    },
+                    cx,
+                );
+            });
+        });
+        cx.run_until_parked();
+    };
+    change(cx, false, false);
+    cx.simulate_keystrokes("down");
+    let listed = |v: &Explorer, cx: &App| -> Vec<String> {
+        let body = v.preview.read(cx).shown().map(|p| &p.body);
+        if let Some(PreviewBody::Folder { entries, .. }) = body {
+            entries.iter().map(|e| e.name.to_string()).collect()
+        } else {
+            Vec::new()
+        }
+    };
+    wait_until_app(cx, &view, "previewed", |v, cx| !listed(v, cx).is_empty());
+    assert_eq!(view.update(cx, |v, cx| listed(v, cx)), ["plain.txt"]);
+
+    change(cx, true, false);
+    wait_until_app(cx, &view, "hidden items shown", |v, cx| {
+        listed(v, cx) == [".env", "hidden.txt", "plain.txt"]
+    });
+    change(cx, true, true);
+    wait_until_app(cx, &view, "protected files shown", |v, cx| {
+        listed(v, cx) == [".env", "hidden.txt", "plain.txt", "system.ini"]
+    });
 }
 
 /// Waits until the Info list's row `label` says `want`.

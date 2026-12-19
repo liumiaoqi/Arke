@@ -253,6 +253,57 @@ fn the_newest_early_mark_takes_the_late_window(cx: &mut TestAppContext) {
     assert_eq!(ws.update(cx, |ws, _| ws.tab_views().count()), 3);
 }
 
+/// Ctrl+Z undoes the last file operation where no file list has the keyboard too: right after a
+/// restore on the Recycle Bin page, on Home and in the sidebar, whose folders can be deleted.
+#[gpui::test]
+fn ctrl_z_undoes_on_the_pages_and_in_the_sidebar(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    let undoes = |cx: &mut VisualTestContext, name: &str| {
+        let op = crate::shell::FileOp::NewFolder {
+            parent: PathBuf::from(r"C:\o"),
+            name: name.to_owned(),
+        };
+        view.update(cx, |v, cx| {
+            v.run_op(op, crate::explorer::ops::OpFollowUp::default(), cx);
+        });
+        wait_until(cx, &view, "the folder made", |v| v.running.count() == 0);
+        cx.simulate_keystrokes("ctrl-z");
+        wait_until(cx, &view, "undone", |v| v.running.count() == 0);
+        let made = Path::new(r"C:\o").join(name);
+        assert_eq!(
+            std::mem::take(&mut *shell.undone.lock()),
+            [crate::shell::Undo::Remove(vec![made])],
+            "{name}"
+        );
+    };
+    undoes(cx, "in the list");
+    cx.simulate_keystrokes("f6");
+    undoes(cx, "in the sidebar");
+    // Nothing left to undo: every page says so, as the list does.
+    let says_so = |cx: &mut VisualTestContext, place: &str| {
+        view.update(cx, |v, _| v.notice.text = None);
+        cx.simulate_keystrokes("ctrl-z");
+        let said = t!("undo.nothing");
+        assert!(
+            screen::Screen::read(cx)
+                .with_role("Status")
+                .any(|n| n.label().contains(&*said)),
+            "{place}"
+        );
+    };
+    open_recycle(cx);
+    undoes(cx, "on the Recycle Bin page");
+    says_so(cx, "on the Recycle Bin page");
+    open_home(cx, false);
+    undoes(cx, "on Home");
+    says_so(cx, "on Home");
+}
+
 /// Recycle bin page lists items newest first. Restore doesn't ask; permanent delete and empty
 /// confirm first and cancel does nothing. The list refreshes afterwards, and neither listing nor
 /// operations run on the UI thread.
@@ -994,6 +1045,122 @@ fn the_recycle_bin_selects_with_a_marquee(cx: &mut TestAppContext) {
     // A press on a row is a click, not a rectangle.
     cx.simulate_click(point(x, top + row * 0.5), none);
     assert_eq!(bin_selected(cx), ["f5.txt"]);
+}
+
+/// #1042: the Recycle Bin changes its view as a folder does. Icons from its view switcher lays the
+/// items out as tiles across the list; the arrows go across and down the grid and a rectangle
+/// selects the tiles it reaches; Ctrl+wheel makes them larger and a folder's keys go back to
+/// Details and to large icons. Closed and opened again, the bin is the way it was left.
+#[gpui::test]
+fn the_bin_shows_icons_and_keeps_its_view(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    const TOTAL: usize = 30;
+    let shell = Arc::new(FakeShell::default());
+    *shell.recycled.lock() = (1..=TOTAL as u64)
+        .map(|n| crate::shell::RecycledItem {
+            now: format!(r"C:\$Recycle.Bin\S-1\$R{n:02}"),
+            name: format!("f{n:02}.txt"),
+            from: PathBuf::from(r"C:\o"),
+            // Newest first: f30 is the first item.
+            deleted: Some(std::time::UNIX_EPOCH + Duration::from_secs(n)),
+            size: n,
+            is_dir: false,
+        })
+        .collect();
+    let (_page, cx) = open_bin_page(cx, &shell);
+    wait_screen(cx, "listed", |cx| bin_count(cx) == TOTAL as u64);
+    assert!(
+        cx.debug_bounds("recycle-tile-0").is_none(),
+        "Details at first"
+    );
+
+    press_in_bin(
+        cx,
+        "RadioButton",
+        &format!("{} (Ctrl+Shift+2)", t!("ctx.view_icons")),
+    );
+    let tile = |cx: &mut VisualTestContext, selector| {
+        cx.debug_bounds(selector).expect("the tile is drawn")
+    };
+    let (first, second) = (tile(cx, "recycle-tile-0"), tile(cx, "recycle-tile-1"));
+    assert_eq!(
+        first.top(),
+        second.top(),
+        "side by side: {first:?} {second:?}"
+    );
+    assert!(second.left() >= first.right(), "{first:?} {second:?}");
+
+    // Down from the first item goes a line of tiles down: how many a line holds.
+    let number = |name: &str| name[1..3].parse::<usize>().expect("an item's number");
+    let picked = |cx: &mut VisualTestContext| {
+        let selected = bin_selected(cx);
+        let [one] = selected.as_slice() else {
+            panic!("one item is selected: {selected:?}");
+        };
+        number(one)
+    };
+    cx.simulate_keystrokes("down");
+    assert_eq!(picked(cx), TOTAL);
+    cx.simulate_keystrokes("down");
+    let across = TOTAL - picked(cx);
+    assert!(across > 1 && across < TOTAL / 2, "{across} across");
+    cx.simulate_keystrokes("right");
+    assert_eq!(picked(cx), TOTAL - across - 1, "Right: the next item");
+    cx.simulate_keystrokes("up");
+    assert_eq!(picked(cx), TOTAL - 1, "Up: a line up");
+    cx.simulate_keystrokes("left left");
+    assert_eq!(
+        picked(cx),
+        TOTAL,
+        "Left: back to the first item, and no further"
+    );
+    cx.simulate_keystrokes("end down");
+    assert_eq!(picked(cx), 1, "Down on the last line stays");
+    cx.simulate_keystrokes("home");
+    assert_eq!(picked(cx), TOTAL);
+
+    // From the empty space under the tiles to the middle of the second: the first two columns.
+    let list = cx.debug_bounds("recycle-list").expect("the list is drawn");
+    let none = Modifiers::none();
+    let start = point(first.left() + px(2.), list.bottom() - px(8.));
+    let end = second.center();
+    cx.simulate_mouse_down(start, MouseButton::Left, none);
+    cx.simulate_mouse_move(end, Some(MouseButton::Left), none);
+    cx.simulate_mouse_up(end, MouseButton::Left, none);
+    let lines = TOTAL.div_ceil(across);
+    assert_eq!(bin_selected(cx).len(), 2 * lines, "{:?}", bin_selected(cx));
+
+    // Ctrl+wheel up: a size larger.
+    cx.simulate_keystrokes("home");
+    cx.simulate_event(gpui::ScrollEvent {
+        position: list.center(),
+        delta: gpui::ScrollDelta::Lines(point(0., 1.)),
+        modifiers: Modifiers::control(),
+        ..gpui::ScrollEvent::default()
+    });
+    cx.run_until_parked();
+    let larger = tile(cx, "recycle-tile-0");
+    assert!(larger.size.width > first.size.width, "{first:?} {larger:?}");
+
+    cx.simulate_keystrokes("ctrl-shift-6");
+    assert!(cx.debug_bounds("recycle-tile-0").is_none(), "Details");
+    assert_eq!(bin_rows(cx).first().map(String::as_str), Some("f30.txt"));
+    cx.simulate_keystrokes("ctrl-shift-2");
+    assert_eq!(tile(cx, "recycle-tile-0").size, first.size, "large icons");
+
+    // Esc clears the selection, then closes the page; opened again, it shows large icons.
+    cx.simulate_keystrokes("escape escape");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("recycle-views").is_none(),
+        "the page closed"
+    );
+    open_recycle(cx);
+    wait_screen(cx, "listed again", |cx| bin_count(cx) == TOTAL as u64);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(tile(cx, "recycle-tile-0").size, first.size, "kept");
 }
 
 /// #795: Home, End, Page Up and Page Down move the cursor over the bin's items as in the file

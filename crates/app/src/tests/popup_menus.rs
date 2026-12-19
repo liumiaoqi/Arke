@@ -185,6 +185,51 @@ fn the_menu_closes_when_the_window_goes_to_the_background_or_moves(cx: &mut Test
     assert!(popups(cx).is_empty());
 }
 
+/// #1707: a window that belongs to Arke's, as a context menu extension makes one, can take the
+/// activation for a moment while the menu fills in. The menu stays if Arke's window is in front
+/// again right after; if the other window stays, the menu goes.
+#[gpui::test]
+fn a_window_of_its_own_flashing_by_leaves_the_menu_open(cx: &mut TestAppContext) {
+    use crate::popup::InFront;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\m", vec![file("a.txt", 1)]);
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\m");
+    wait_until(cx, &view, "load", loaded(r"C:\m"));
+    let opened = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        open_menu_at(&view, cx, point(px(300.), px(200.)));
+        assert_eq!(popups(cx).len(), 1);
+    };
+    let later = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        view.update(cx, |v, _| v.context_menu.open.is_some())
+    };
+
+    for first in [InFront::Belongs, InFront::This] {
+        opened(cx);
+        crate::popup::set_test_in_front(first);
+        cx.deactivate_window();
+        crate::popup::set_test_in_front(InFront::This);
+        assert!(later(cx), "gone, though Arke is in front ({first:?})");
+        cx.simulate_keystrokes("escape");
+    }
+
+    opened(cx);
+    crate::popup::set_test_in_front(InFront::Belongs);
+    cx.deactivate_window();
+    assert!(!later(cx), "it stayed in front: a dialog, say");
+
+    // Nor is a menu opened meanwhile closed for what happened to the one before it.
+    opened(cx);
+    crate::popup::set_test_in_front(InFront::Belongs);
+    cx.deactivate_window();
+    cx.simulate_keystrokes("escape");
+    opened(cx);
+    assert!(later(cx), "the next menu was closed");
+}
+
 /// Near the bottom right corner of a small window the menu isn't squeezed into it: it opens at the
 /// pointer and reaches past the window, kept inside the monitor's work area.
 #[gpui::test]
@@ -1043,6 +1088,80 @@ fn drawn_in(
     popup_cx.update(|window, _| window.refresh());
     popup_cx.run_until_parked();
     popup_cx.debug_bounds(selector)
+}
+
+/// The five icon buttons of a folder have room for their labels in every language: at the menu's
+/// edges as much as the other rows have, and some between them. The menu is as wide as that takes,
+/// within its widest; a file's four share it evenly.
+#[gpui::test]
+fn icon_buttons_have_room_for_their_labels(cx: &mut TestAppContext) {
+    use crate::theme;
+    const BUTTONS: [(&str, &str); 5] = [
+        ("menu-action-NewFolderIn", "menu.new_folder"),
+        ("menu-action-Cut", "menu.cut"),
+        ("menu-action-Copy", "menu.copy"),
+        ("menu-action-Rename", "menu.rename"),
+        ("menu-action-Delete", "menu.delete"),
+    ];
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\m", vec![dir("docs"), file("a.txt", 1)]);
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\m");
+    wait_until(cx, &view, "load", loaded(r"C:\m"));
+    for locale in arke_lang::codes() {
+        rust_i18n::set_locale(locale);
+        right_click(&view, cx, Some(0));
+        let (popup, _) = level_popup(&view, cx, 0).expect("the menu has a window");
+        let mut popup_cx = VisualTestContext::from_window(popup, &cx.cx);
+        let panel = drawn_in(&mut popup_cx, "context-menu-0").expect("the menu drawn");
+        assert!(
+            panel.size.width <= theme::scaled_px(420.) + px(0.5),
+            "{locale}: {panel:?}"
+        );
+        for (ix, (selector, key)) in BUTTONS.into_iter().enumerate() {
+            let button = drawn_in(&mut popup_cx, selector).expect("the button drawn");
+            let label = t!(key).into_owned();
+            let run = gpui::TextRun {
+                len: label.len(),
+                font: theme::ui_font_at(gpui::FontWeight::NORMAL),
+                color: gpui::Hsla::default(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            let text = popup_cx.update(|window, _| {
+                let text_system = window.text_system();
+                let line = text_system.shape_line(label.into(), theme::fs_12(), &[run], None);
+                line.width
+            });
+            // The label is centered: half of what it leaves is at each side.
+            let room = (button.size.width - text) / 2.;
+            let edge = match ix {
+                0 => Some(button.left() - panel.left() + room),
+                4 => Some(panel.right() - button.right() + room),
+                _ => None,
+            };
+            let least = if edge.is_some() { 12. } else { 4. };
+            assert!(
+                edge.unwrap_or(room) >= theme::scaled_px(least) - px(1.),
+                "{locale}: {key} has {room:?} beside it, {edge:?} to the edge"
+            );
+        }
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+
+    rust_i18n::set_locale("zh-TW");
+    right_click(&view, cx, Some(1));
+    let (popup, _) = level_popup(&view, cx, 0).expect("the menu has a window");
+    let mut popup_cx = VisualTestContext::from_window(popup, &cx.cx);
+    let widths: Vec<gpui::Pixels> = BUTTONS[1..]
+        .iter()
+        .map(|(selector, _)| drawn_in(&mut popup_cx, selector).expect("drawn").size.width)
+        .collect();
+    assert!(
+        widths.iter().all(|w| (*w - widths[0]).abs() < px(0.5)),
+        "{widths:?}"
+    );
 }
 
 /// In Chinese the icon buttons' text is the label alone, never "剪下(T)", which crowds them. The

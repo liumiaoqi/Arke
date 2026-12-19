@@ -76,7 +76,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let depth = usize::from(path.parent().is_some());
-        let items = self.folder_menu(path, sidebar::MenuFor::Tree { depth }, cx);
+        let items = self.folder_menu(path, sidebar::MenuFor::PathBar { depth }, cx);
         self.open_folder_menu(position, items, false, window, cx);
     }
 
@@ -150,12 +150,18 @@ impl Workspace {
     }
 
     /// A remote folder changed (servers send no change notifications): every pane showing it
-    /// relists.
-    pub(crate) fn reload_remote(&self, path: &Path, cx: &mut Context<Self>) {
+    /// relists, but `except`: the pane that told us, which has relisted itself.
+    pub(crate) fn reload_remote(
+        &self,
+        path: &Path,
+        except: Option<&Entity<Explorer>>,
+        cx: &mut Context<Self>,
+    ) {
         let views: Vec<_> = self
             .tabs
             .iter()
             .flat_map(|t| t.panes.iter().map(|p| p.view.clone()))
+            .filter(|view| except != Some(view))
             .collect();
         for view in views {
             view.update(cx, |v, cx| v.reload_if_showing(path, cx));
@@ -223,8 +229,10 @@ impl Workspace {
             ExplorerEvent::NetLogin(path) => {
                 // The pane that asked (`locate` found it at tab_ix, pane_ix) reopens the path.
                 let view = Some(source.clone());
-                // Log in to the share root (\\server\share), not a folder below it.
-                let share = arke_core::net::share_root(path).unwrap_or_else(|| path.clone());
+                // Log in to the share root (\\server\share), not a folder below it; for an
+                // archive, to the share its file is on.
+                let file = arke_core::archive_path::holding_file(path);
+                let share = arke_core::net::share_root(&file).unwrap_or(file);
                 self.open_net_dialog(
                     NetDialogKind::Login { share },
                     view.map(|v| (v, path.clone())),
@@ -235,6 +243,12 @@ impl Workspace {
             // Record once per real navigation. Doing this in observe would make two panes trigger each other via settings.
             ExplorerEvent::PageShown { .. } | ExplorerEvent::PageHidden { .. } => {
                 self.on_history_page(source, event, window, cx);
+            }
+            // In a pane not looked at, the folder under the page shows, as when a page closes.
+            ExplorerEvent::PageBack(page) => {
+                if self.active_view().entity_id() == source.entity_id() && !self.page_shown() {
+                    self.show_history_page(source, *page, window, cx);
+                }
             }
             ExplorerEvent::OpenHome => self.open_home(false, window, cx),
             ExplorerEvent::UpToHome(drive) => self.open_home_from_drive(drive, window, cx),
@@ -258,7 +272,7 @@ impl Workspace {
             }
             ExplorerEvent::ToggleCompare => self.toggle_compare(tab_ix, cx),
             ExplorerEvent::SelectDifferences => self.select_differences(tab_ix, cx),
-            ExplorerEvent::RemoteChanged(path) => self.reload_remote(path, cx),
+            ExplorerEvent::RemoteChanged(path) => self.reload_remote(path, Some(source), cx),
             ExplorerEvent::FoldersChanged { dir, gone, new } => {
                 self.tree_names_changed(dir, gone, new, cx);
             }

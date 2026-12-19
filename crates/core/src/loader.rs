@@ -27,6 +27,8 @@ struct State<K> {
     in_flight: HashSet<K>,
     /// Done, waiting for the UI to take it.
     delivered: HashSet<K>,
+    /// In flight, and the UI already took its result.
+    taken_early: HashSet<K>,
     /// Workers running, busy or waiting.
     workers: usize,
     /// Workers waiting for work.
@@ -71,6 +73,7 @@ where
                 wanted: HashSet::new(),
                 in_flight: HashSet::new(),
                 delivered: HashSet::new(),
+                taken_early: HashSet::new(),
                 workers: 0,
                 idle: 0,
                 shutdown: false,
@@ -119,7 +122,13 @@ where
     /// The UI took the result for `key`; wanting it again later (e.g. after cache eviction) redoes
     /// it.
     pub fn acknowledge(&self, key: &K) {
-        self.shared.state.lock().delivered.remove(key);
+        let mut state = self.shared.state.lock();
+        state.delivered.remove(key);
+        // `work` sends its result before it returns, so this can come first (#1638): remember it,
+        // or the worker would mark the item delivered afterwards and it would never load again.
+        if state.in_flight.contains(key) {
+            state.taken_early.insert(key.clone());
+        }
     }
 
     /// Number of queued items not yet started.
@@ -130,6 +139,13 @@ where
     /// Worker threads running now, busy or waiting for work.
     pub fn workers(&self) -> usize {
         self.shared.state.lock().workers
+    }
+
+    /// The items a worker is at now (not the queued ones, nor the ones done and not taken yet): a
+    /// read on a server that doesn't answer stays here as long as it hangs, though nothing wants
+    /// the item anymore.
+    pub fn in_flight(&self) -> Vec<K> {
+        self.shared.state.lock().in_flight.iter().cloned().collect()
     }
 }
 
@@ -182,7 +198,9 @@ fn worker<K: Clone + Eq + Hash>(shared: &Shared<K>) {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (shared.work)(&key))).is_ok();
         let mut state = shared.state.lock();
         state.in_flight.remove(&key);
-        if ok {
+        // The UI may have taken the result before `work` returned; nothing is left to wait for.
+        let taken = state.taken_early.remove(&key);
+        if ok && !taken {
             state.delivered.insert(key);
         }
     }
@@ -247,6 +265,25 @@ mod tests {
         assert_eq!(loader.queued(), 0);
     }
 
+    /// An item nothing wants anymore but whose work hangs is still told to be in flight, until it
+    /// comes back.
+    #[test]
+    fn a_hung_item_stays_in_flight_after_it_is_dropped() {
+        let (gate_tx, gate_rx) = flume::unbounded::<()>();
+        let loader = Loader::new("t", 1, move |k: &u32| {
+            if *k == 1 {
+                let _ = gate_rx.recv();
+            }
+        });
+        assert!(loader.in_flight().is_empty());
+        loader.set_wanted(vec![1, 2]);
+        wait_for(|| loader.in_flight() == [1]);
+        loader.set_wanted(vec![3]);
+        assert_eq!(loader.in_flight(), [1], "scrolled away, still hung");
+        gate_tx.send(()).unwrap();
+        wait_for(|| loader.in_flight().is_empty());
+    }
+
     #[test]
     fn delivered_items_wait_for_acknowledge() {
         let (done, record) = recorder();
@@ -262,6 +299,35 @@ mod tests {
         loader.acknowledge(&7);
         loader.set_wanted(vec![7]);
         wait_for(|| done.lock().len() == 3);
+    }
+
+    /// #1638: `work` hands its result to the UI before it returns, so the UI can acknowledge
+    /// while the item is still in flight. Wanting it again afterwards must load it again.
+    #[test]
+    fn acknowledge_before_work_returns_does_not_block_a_reload() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (sent_tx, sent_rx) = flume::unbounded::<()>();
+        let (release_tx, release_rx) = flume::unbounded::<()>();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let loader = Loader::new("t", 1, move |_: &u32| {
+            // The result is out; the first run then waits before it returns.
+            let first = counted.fetch_add(1, Ordering::SeqCst) == 0;
+            let _ = sent_tx.send(());
+            if first {
+                let _ = release_rx.recv();
+            }
+        });
+        loader.set_wanted(vec![1]);
+        sent_rx.recv().unwrap();
+        // The UI takes the result while `work` has not returned.
+        loader.acknowledge(&1);
+        release_tx.send(()).unwrap();
+        wait_for(|| loader.shared.state.lock().in_flight.is_empty());
+        // Evicted, wanted again: it has to be loaded again.
+        loader.set_wanted(vec![1]);
+        let again = sent_rx.recv_timeout(Duration::from_secs(1));
+        assert!(again.is_ok(), "acknowledged item was never loaded again");
     }
 
     #[test]

@@ -48,6 +48,38 @@ pub(crate) fn access_text(label: SharedString, access: Option<Access>, cues: Cue
         .into_any_element()
 }
 
+/// The widest a menu gets, whatever its rows say.
+pub(crate) fn widest() -> Pixels {
+    crate::theme::scaled_px(420.)
+}
+
+/// The room at each side of an icon button's label, and at each end of their row inside its margin:
+/// at the menu's edges a label has what the other rows' text has, and never touches the edge. The
+/// buttons share the row evenly while the labels fit; when they don't, they take what they need,
+/// and the menu is as wide as that.
+pub(crate) fn action_room() -> Pixels {
+    theme::s_4()
+}
+
+/// The label `label` of one of `count` icon buttons, drawn as `text`; their labels have `letters`
+/// in all. The buttons must still fit in the widest menu, so each label has the share of the room
+/// its length is of them all, and ends in an ellipsis past that: only in a very wide font.
+pub(crate) fn action_label(
+    text: AnyElement,
+    label: &str,
+    letters: usize,
+    count: usize,
+) -> gpui::Div {
+    // Each label's room, and the row's margin and room at its ends.
+    let rooms = action_room() * 2. * count as f32 + (theme::s_4() + action_room()) * 2.;
+    let gaps = theme::s_2() * count.saturating_sub(1) as f32;
+    let share = label.chars().count() as f32 / letters.max(1) as f32;
+    div()
+        .max_w((widest() - rooms - gaps) * share)
+        .truncate()
+        .child(text)
+}
+
 /// Whether a row keeps its plain words, without its key: outside Windows, a key that isn't a
 /// letter of a Western label (File Explorer's X after "Show in File Manager") trails it as `(X)`
 /// only once the keys are shown, so a menu opened with the mouse keeps the plain words, as no
@@ -85,8 +117,9 @@ fn key_badge(key: char, enabled: bool, command: MenuCommand) -> AnyElement {
 impl Explorer {
     /// While a menu is open, what stays in its own window: its keys and focus, and closing on a
     /// press anywhere in the window. Its levels are drawn in windows of their own
-    /// (`render_menu_popup`), opened from here as levels open. A submenu of the sidebar's or
-    /// Home's menu is drawn by the window instead (`render_side_menu`).
+    /// (`render_menu_popup`), opened from here as levels open. The menu of a place outside the
+    /// list, and a submenu of one of the window's own menus, are drawn by the window instead
+    /// (`render_window_menu`, `render_side_menu`).
     pub(in crate::explorer) fn render_context_menu(
         &mut self,
         cx: &mut Context<Self>,
@@ -96,8 +129,8 @@ impl Explorer {
         (!side).then(|| self.render_menu_keys(cx)).flatten()
     }
 
-    /// What an open menu of the window's that this pane draws whole (`open_whole_side_menu`)
-    /// keeps in the window, drawn by the window: this pane may be under a page.
+    /// What the open menu of a place outside the list (`open_place_menu`) keeps in the window,
+    /// drawn by the window: this pane may be under a page.
     pub(crate) fn render_window_menu(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.context_menu
             .open
@@ -106,7 +139,7 @@ impl Explorer {
         self.render_menu_keys(cx)
     }
 
-    /// Whether a menu of the window's that this pane draws whole is open.
+    /// Whether the menu of a place outside the list is open here.
     pub(crate) fn window_menu_open(&self) -> bool {
         (self.context_menu.open.as_ref()).is_some_and(|menu| menu.by_window)
     }
@@ -134,7 +167,8 @@ impl Explorer {
                 .on_action(cx.listener(Self::menu_confirm))
                 .on_action(cx.listener(Self::menu_dismiss))
                 .on_key_down(cx.listener(Self::menu_key))
-                .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                .on_mouse_down_out(cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                    log::info!("menu closes: {:?} button pressed in its window", e.button);
                     this.close_menu(window, cx);
                 }))
                 .into_any_element(),
@@ -183,6 +217,7 @@ impl Explorer {
             let dismiss: crate::popup::Dismiss = {
                 let this = this.clone();
                 Rc::new(move |cx| {
+                    log::info!("menu closes: a press beside its panel");
                     let _ = owner.update(cx, |_, window, cx| {
                         this.update(cx, |this, cx| this.close_menu(window, cx))
                     });
@@ -276,11 +311,14 @@ impl Explorer {
     ) -> Option<AnyElement> {
         let level = path.len();
         let shows = |m: &&ContextMenu| m.serial == serial && m.open.starts_with(path);
-        let pinned = SettingsStore::global(cx)
-            .read(cx)
-            .settings
-            .menu_pinned
-            .clone();
+        // One Settings left out of the main menu isn't there, so its pin says it isn't pinned.
+        let settings = &SettingsStore::global(cx).read(cx).settings;
+        let mut pinned = settings.menu_pinned.clone();
+        for hidden in &settings.menu_hidden {
+            if let Some(name) = crate::menu_layout::item_of(hidden) {
+                pinned.retain(|key| key != name);
+            }
+        }
         let id = path
             .iter()
             .map(ToString::to_string)
@@ -326,6 +364,10 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let entries = menu.level(level);
+        if level == 0 && !menu.drawn.replace(true) {
+            menu.mark("drawn for the first time");
+        }
+        menu.moved_seen(|| cx.background_executor().now());
         // "More options" showing its one-time line: it doesn't come back.
         if level == 1
             && menu.pin_hint
@@ -356,8 +398,9 @@ impl Explorer {
             .iter()
             .enumerate()
             .map(|(ix, entry)| {
-                let highlighted =
-                    (current && menu.highlighted == Some(ix)) || open_here == Some(ix);
+                let highlighted = (current && menu.highlighted == Some(ix))
+                    || open_here == Some(ix)
+                    || menu.runs_soon(entry);
                 Self::render_menu_row(menu, level, ix, entry, highlighted, marks, pinned, cx)
             })
             .collect();
@@ -378,11 +421,12 @@ impl Explorer {
         // buttons above or below them stay in view. One that fits lays out as a plain stack.
         div()
             .id(("context-menu", level))
+            .debug_selector(move || format!("context-menu-{level}"))
             .role(gpui::Role::Menu)
             .when(level == 0, |d| d.aria_label(t!("a11y.context_menu")))
             .occlude()
             .min_w(crate::theme::scaled_px(240.))
-            .max_w(crate::theme::scaled_px(420.))
+            .max_w(widest())
             .max_h(max_h)
             .flex()
             .flex_col()
@@ -432,8 +476,17 @@ impl Explorer {
         lit: Option<usize>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // Above the rows it stays where it is when some come in.
+        let place = if menu.icon_row_on_top(level) {
+            0
+        } else {
+            usize::MAX
+        };
+        let count = items.len();
+        let letters: usize = items.iter().map(|item| item.label.chars().count()).sum();
         div()
             .mx(theme::s_4())
+            .px(action_room())
             .flex()
             .gap(theme::s_2())
             .children(items.iter().enumerate().map(|(ix, item)| {
@@ -444,6 +497,7 @@ impl Explorer {
                     .debug_selector(move || format!("menu-action-{command:?}"))
                     .a11y_menu_item(item.label.clone(), enabled, false, lit == Some(ix))
                     .flex_1()
+                    .px(action_room())
                     .py(theme::s_6())
                     .flex()
                     .flex_col()
@@ -459,6 +513,9 @@ impl Explorer {
                                 menu.owner,
                                 cx,
                                 move |this, event: &ClickEvent, window, cx| {
+                                    if this.meant_for_another(event, level, place, cx) {
+                                        return;
+                                    }
                                     this.run_menu_command(
                                         click_command(command, event.modifiers().shift),
                                         window,
@@ -496,13 +553,31 @@ impl Explorer {
                                     .map(|key| key_badge(key, enabled, command)),
                             )
                     }))
-                    .child(access_text(
-                        item.label.clone(),
-                        button_text_access(item.access),
-                        menu.cues,
+                    .child(action_label(
+                        access_text(
+                            item.label.clone(),
+                            button_text_access(item.access),
+                            menu.cues,
+                        ),
+                        &item.label,
+                        letters,
+                        count,
                     ))
             }))
             .into_any_element()
+    }
+
+    /// Whether `event`, a click on row `ix` of `level`, was meant for what was under the pointer
+    /// until a moment ago (`recall.rs`). A key and a screen reader name the row they mean.
+    fn meant_for_another(&self, event: &ClickEvent, level: usize, ix: usize, cx: &App) -> bool {
+        let now = cx.background_executor().now();
+        let menu = self.context_menu.open.as_ref();
+        let moved = menu.is_some_and(|menu| menu.just_moved(level, ix, now));
+        if moved && !event.is_keyboard() {
+            log::info!("menu: a click on a row that just moved, ignored");
+            return true;
+        }
+        false
     }
 
     /// The strip at the top of a menu with the items expanded, the first time: what the pins do,
@@ -670,6 +745,9 @@ impl Explorer {
         }) = RowParts::of(entry)
         else {
             return div()
+                // A screen reader tells the groups apart by the line, as the eye does.
+                .id(("menu-line", level * LEVEL_STRIDE + ix))
+                .role(gpui::Role::Splitter)
                 .h(px(1.))
                 .my(theme::s_4())
                 .mx(theme::s_8())
@@ -705,6 +783,7 @@ impl Explorer {
         });
         div()
             .id(("menu-item", key))
+            .debug_selector(move || format!("menu-row-{level}-{ix}"))
             .a11y_menu_item(label.clone(), enabled, checked, highlighted)
             .when(submenu, |d| {
                 d.a11y_open_close(
@@ -752,6 +831,7 @@ impl Explorer {
                         menu.owner,
                         cx,
                         move |this, event: &ClickEvent, window, cx| match command {
+                            _ if this.meant_for_another(event, level, ix, cx) => {}
                             Some(command) => this.run_menu_command(
                                 click_command(command, event.modifiers().shift),
                                 window,

@@ -287,6 +287,49 @@ fn a_character_the_keys_leave_reaches_type_ahead(cx: &mut TestAppContext) {
     );
 }
 
+/// Typing what no name starts with plays the system's default sound, as in File Explorer (#1693):
+/// once per key, not while a name matches, not for a key held down, and not for what is typed into
+/// the filter and search boxes.
+#[gpui::test]
+fn a_key_no_name_matches_beeps(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\beep", vec![file("alpha.txt", 1), file("beta.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\beep");
+    wait_until(cx, &view, "load", loaded(r"C:\beep"));
+    let beeps = || shell.beeps.load(Ordering::Relaxed);
+
+    cx.simulate_keystrokes("b");
+    assert_eq!(beeps(), 0, "beta.txt matches");
+    cx.simulate_keystrokes("x");
+    assert_eq!(beeps(), 1, "nothing starts with it");
+    cx.simulate_keystrokes("y");
+    assert_eq!(beeps(), 2, "nor with another key after it");
+    assert_eq!(
+        view.update(cx, |v, _| selected_name(v)).as_deref(),
+        Some("beta.txt"),
+        "the selection stays"
+    );
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: gpui::Keystroke {
+            modifiers: gpui::Modifiers::default(),
+            key: "y".into(),
+            key_char: Some("y".into()),
+        },
+        is_held: true,
+        prefer_character_input: false,
+    });
+    assert_eq!(beeps(), 2, "one press is one sound");
+
+    cx.dispatch_action(FocusFilter);
+    cx.simulate_input("zz");
+    cx.run_until_parked();
+    cx.dispatch_action(FocusSearch);
+    cx.simulate_input("zz");
+    cx.run_until_parked();
+    assert_eq!(beeps(), 2, "the boxes take any text");
+}
+
 #[gpui::test]
 fn sorting_happens_in_background_and_keeps_selection(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
@@ -714,6 +757,33 @@ fn a_locked_drive_page_has_unlock(cx: &mut TestAppContext) {
     });
 }
 
+/// A drive Windows can't read (an unformatted stick) says why on its page, not just that opening
+/// failed (#1516).
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn an_unformatted_drive_says_why_on_its_page(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\home", 1);
+    let shell = Arc::new(FakeShell::default());
+    shell
+        .broken_drives
+        .lock()
+        .push((PathBuf::from(r"E:\"), crate::shell::DriveFault::Unformatted));
+    let (view, cx) = setup(cx, fs, shell, r"E:\");
+    wait_until(cx, &view, "the reason", |v| {
+        v.failed
+            .as_ref()
+            .is_some_and(|f| f.reason == t!("error.drive_unformatted"))
+    });
+    // Try again is the page's action; Format sits beside it.
+    view.update(cx, |v, _| {
+        assert!(matches!(
+            v.error_action,
+            Some(crate::explorer::ErrorAction::BrokenDrive(_))
+        ));
+    });
+}
+
 /// A locked drive opened from another folder lands on the drive's own page with Unlock, instead
 /// of staying on the folder it was opened from; the step is in the history (#623).
 #[gpui::test]
@@ -839,6 +909,61 @@ fn a_refused_folder_page_keeps_retry(cx: &mut TestAppContext) {
     assert!(shell.access_asked.lock().is_empty(), "nothing asked");
 }
 
+/// #1675: with "double-click empty space to go up" on, pressing Retry twice quickly is two presses
+/// on a button, not a double click on empty space: the page stays on its folder.
+#[gpui::test]
+fn a_quick_second_press_on_retry_does_not_go_up(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent};
+    let (fs, shell) = refused_folder(crate::shell::FolderAccess::Grantable, None);
+    let (view, cx) = setup(cx, Arc::clone(&fs), shell, r"C:\home\locked");
+    wait_until(cx, &view, "access offered", |v| {
+        v.failed.is_some() && offers_access(v, false)
+    });
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.double_click_up = true, cx));
+    });
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let retry = cx
+        .debug_bounds("failed-reload")
+        .expect("Retry drawn")
+        .center();
+    fs.hang(r"C:\home\locked");
+    for click_count in [1, 2] {
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position: retry,
+            modifiers: Modifiers::none(),
+            click_count,
+            first_mouse: false,
+        });
+        cx.simulate_event(MouseUpEvent {
+            button: MouseButton::Left,
+            position: retry,
+            modifiers: Modifiers::none(),
+            click_count,
+        });
+        // While the folder is read again the page and its button are gone, so the second press lands
+        // on empty space.
+        if click_count == 1 {
+            wait_until(cx, &view, "reads it again", |v| v.failed.is_none());
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            assert_eq!(
+                cx.debug_bounds("failed-reload"),
+                None,
+                "no button meanwhile"
+            );
+        }
+    }
+    fs.release_all();
+    // Going up would list the parent, and the page wouldn't come back.
+    wait_until(cx, &view, "refused as before", |v| {
+        v.failed.is_some() && offers_access(v, false)
+    });
+}
+
 /// A "no" at the system's prompt changes nothing: the page stays, and so does the button, to be
 /// pressed again.
 #[gpui::test]
@@ -857,8 +982,7 @@ fn a_no_at_the_prompt_keeps_the_offer(cx: &mut TestAppContext) {
     assert_eq!(shell.access_asked.lock().len(), 1);
 }
 
-/// One of Windows' own folders gets no button: its page says Windows doesn't allow opening it,
-/// and that File Explorer can't either.
+/// One of the folders Windows keeps to itself gets no button: its page says whose it is.
 #[gpui::test]
 fn windows_own_folder_says_so_without_a_button(cx: &mut TestAppContext) {
     let (fs, shell) = refused_folder(crate::shell::FolderAccess::Protected, None);
@@ -1362,7 +1486,15 @@ fn grouped_details_have_clickable_headers(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\g");
     wait_until(cx, &view, "load", loaded(r"C:\g"));
     cx.update(|_, cx| {
-        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.group_rows = true, cx));
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.group_rows = true;
+                    st.group_folders_own = true;
+                },
+                cx,
+            );
+        });
     });
     cx.run_until_parked();
     let rows = view.update(cx, |v, _| v.groups().map(|g| g.rows.len()));
@@ -1583,5 +1715,90 @@ fn a_localized_folder_sorts_jumps_and_renames_by_its_shown_name(cx: &mut TestApp
         edited,
         Some(("Documents".to_owned(), "Aardvark".to_owned())),
         "the shown name is edited"
+    );
+}
+
+/// #1345: a name cut right after its leading dash was shown as a lone "…": the cut removes the
+/// punctuation before the ellipsis (so `foo-bar` doesn't become `foo-…`), and that took all of
+/// `-`. The dash stays when it is all that is left of the name.
+#[gpui::test]
+fn a_name_cut_after_its_dash_keeps_the_dash(cx: &mut TestAppContext) {
+    let font = crate::theme::ui_font_at(gpui::FontWeight::NORMAL);
+    let size = crate::theme::fs_14();
+    let (system, id) = cx.update(|cx| {
+        let system = Arc::clone(cx.text_system());
+        let id = system.resolve_font(&font);
+        (system, id)
+    });
+    let width = |c: char| system.layout_width(id, size, c);
+    assert!(width('A') > gpui::px(1.), "the test font has glyphs");
+    // Room for "-" and "…" and a quarter of the next letter: "-A…" doesn't fit.
+    let room = width('-') + width('…') + width('A') * 0.25;
+    let runs = [gpui::TextRun {
+        len: "-Attack".len(),
+        font: font.clone(),
+        color: gpui::Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    }];
+    let mut wrapper = system.line_wrapper(font, size);
+    let (shown, _) =
+        wrapper.truncate_line("-Attack".into(), room, "…", &runs, gpui::TruncateFrom::End);
+    assert_eq!(&*shown, "-…");
+}
+
+/// The status row's "hidden" hint names the key "Show hidden items" has now, not the one it had
+/// by default, and says nothing of a key when the user cleared it (#1778).
+#[gpui::test]
+fn the_hidden_hint_names_the_key_it_has_now(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\h",
+        vec![
+            file("a.txt", 1),
+            Entry::new("h.txt", EntryKind::File, 1, None, 0x2),
+        ],
+    );
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\h");
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(800.)));
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\h"));
+    // Drawn, so the pane has its width and the bar isn't the compact one.
+    for _ in 0..2 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    let status = |cx: &mut VisualTestContext| view.update(cx, |v, cx| v.info_parts(cx)).join(" | ");
+    let rebind = |cx: &mut VisualTestContext, keys: &[&str]| {
+        let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
+        cx.update(|_, cx| {
+            crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+                s.update(
+                    |st| {
+                        st.shortcuts.insert("toggle_hidden".to_owned(), keys);
+                    },
+                    cx,
+                );
+            });
+        });
+        cx.run_until_parked();
+    };
+
+    let by_default = status(cx);
+    assert!(by_default.contains("1 hidden (Ctrl+H"), "{by_default}");
+
+    rebind(cx, &["ctrl-alt-h"]);
+    let moved = status(cx);
+    assert!(
+        moved.contains("Ctrl+Alt+H") && !moved.contains("Ctrl+H"),
+        "the key it has now: {moved}"
+    );
+
+    rebind(cx, &[]);
+    let cleared = status(cx);
+    assert!(
+        cleared.contains("1 hidden") && !cleared.contains('('),
+        "no key, no hint: {cleared}"
     );
 }

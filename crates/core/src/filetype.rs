@@ -62,7 +62,25 @@ pub fn file_kind(entry: &Entry) -> FileKind {
     ) {
         return FileKind::Folder;
     }
-    kind_for_extension(entry.extension())
+    named_kind(entry)
+}
+
+/// Kind of a file by its name: the Go module files by their exact name (their `.mod` is also a
+/// camcorder's video format, #1607), else by extension.
+fn named_kind(entry: &Entry) -> FileKind {
+    if is_go_module_file(&entry.name) {
+        FileKind::Code
+    } else {
+        kind_for_extension(entry.extension())
+    }
+}
+
+/// Whether `name` is one of the Go tool's text files, `go.mod`, `go.sum`, `go.work` or
+/// `go.work.sum`, which Windows files under a video type or none (any case, as on Windows).
+pub fn is_go_module_file(name: &str) -> bool {
+    ["go.mod", "go.sum", "go.work", "go.work.sum"]
+        .iter()
+        .any(|go| name.eq_ignore_ascii_case(go))
 }
 
 /// Whether a folder holding `entries` is mostly pictures and videos (#916), as File Explorer
@@ -91,7 +109,7 @@ pub fn mostly_media(entries: &[Entry]) -> bool {
 pub fn kind_for_extension(ext: &str) -> FileKind {
     match ext {
         "png" | "jpg" | "jpeg" | "jfif" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "ico"
-        | "cur" | "svg" | "heic" | "heif" | "avif" | "psd" => FileKind::Image,
+        | "cur" | "svg" | "heic" | "heif" | "avif" | "jxl" | "psd" => FileKind::Image,
         // Camera raw files (#333), shown by the preview they carry.
         ext if crate::raw::is_raw_extension(ext) => FileKind::Image,
         "mp4" | "mkv" | "mov" | "avi" | "wmv" | "webm" | "flv" | "m4v" | "mpg" | "mpeg" => {
@@ -164,7 +182,7 @@ fn is_other_type(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
         && !entry.extension().is_empty()
         && !wants_system_icon(entry)
-        && kind_for_extension(entry.extension()) == FileKind::Other
+        && named_kind(entry) == FileKind::Other
 }
 
 /// Whether the list never shows this file's extension, whatever "Show file extensions" says:
@@ -254,6 +272,17 @@ pub fn maybe_untyped(entry: &Entry) -> bool {
         && entry.extension().is_empty()
 }
 
+/// A `.mod` file that isn't a Go module file may be a camcorder's video (an MPEG program stream)
+/// or a text file: only its first bytes tell (#1607). Like [`maybe_untyped`], never an online-only
+/// file.
+pub fn maybe_mod(entry: &Entry) -> bool {
+    entry.kind == EntryKind::File
+        && !entry.is_cloud_placeholder()
+        && entry.size > 0
+        && entry.extension() == "mod"
+        && !is_go_module_file(&entry.name)
+}
+
 /// Bytes read to tell a file's kind by its content: enough for [`is_transport_stream`], and for
 /// [`kind_of_content`] to see that text goes on as text.
 pub const CONTENT_SNIFF: u64 = 512;
@@ -273,6 +302,10 @@ pub fn kind_of_content(head: &[u8]) -> FileKind {
         || at(0, b"MM\0*")
         || (at(0, b"BM") && at(6, b"\0\0\0\0"))
     {
+        return FileKind::Image;
+    }
+    // JPEG XL's container; a bare codestream starts with two bytes, too few to tell it from text.
+    if at(0, b"\0\0\0\x0cJXL \r\n\x87\n") {
         return FileKind::Image;
     }
     if at(0, b"%PDF-") {
@@ -335,14 +368,21 @@ fn seen_key(path: &Path, entry: &Entry) -> SeenKey {
 /// Remembered for [`known_kind`]. Background threads only.
 pub fn sniffed_kind(fs: &dyn Fs, path: &Path, entry: &Entry) -> FileKind {
     let stream = maybe_transport_stream(entry);
-    if !stream && !maybe_untyped(entry) {
+    let module = maybe_mod(entry);
+    if !stream && !module && !maybe_untyped(entry) {
         return file_kind(entry);
     }
     let key = seen_key(path, entry);
     let seen = SEEN.lock().get(&key).copied();
     seen.unwrap_or_else(|| {
         let head = fs.read_head(path, CONTENT_SNIFF).unwrap_or_default();
-        let kind = if !stream {
+        let kind = if module {
+            // Video or text; whatever else it holds stays of no known kind.
+            match kind_of_content(&head) {
+                found @ (FileKind::Video | FileKind::Text | FileKind::Code) => found,
+                _ => file_kind(entry),
+            }
+        } else if !stream {
             kind_of_content(&head)
         } else if is_transport_stream(&head) {
             FileKind::Video
@@ -362,7 +402,7 @@ pub fn sniffed_kind(fs: &dyn Fs, path: &Path, entry: &Entry) -> FileKind {
 /// has looked (the file's thumbnail or preview was loaded): a `.ts` file is a video or code, a
 /// file without an extension a picture, text...; else by extension. Safe on the UI thread.
 pub fn known_kind(path: &Path, entry: &Entry) -> FileKind {
-    if !maybe_transport_stream(entry) && !maybe_untyped(entry) {
+    if !maybe_transport_stream(entry) && !maybe_mod(entry) && !maybe_untyped(entry) {
         return file_kind(entry);
     }
     let seen = SEEN.lock().get(&seen_key(path, entry)).copied();
@@ -464,9 +504,16 @@ fn is_decodable_image_extension(ext: &str) -> bool {
 
 /// Whether `ext` (lowercase, no dot) is a picture format Arke has no decoder for, so only Windows
 /// can make its thumbnail and preview: through the provider registered for it (the Store's image
-/// extensions, or a program that installs one), as File Explorer does (#1392).
+/// extensions, or a program that installs one), as File Explorer does (#1392). JPEG XL is one of
+/// them (#1657), whose size Arke does read from the file's start ([`is_jxl_extension`]).
 pub fn is_shell_image_extension(ext: &str) -> bool {
-    matches!(ext, "heic" | "heif" | "avif")
+    matches!(ext, "heic" | "heif" | "avif") || is_jxl_extension(ext)
+}
+
+/// Whether `ext` (lowercase, no dot) is JPEG XL, whose pixel size `arke_core::photo_header` reads
+/// from the codestream's header though Arke can't decode the picture (#1661).
+pub fn is_jxl_extension(ext: &str) -> bool {
+    ext == "jxl"
 }
 
 /// A picture Arke can't decode (see [`is_shell_image_extension`]) gets Windows' thumbnail, made in
@@ -503,14 +550,25 @@ pub fn can_raw_thumbnail(entry: &Entry) -> bool {
 }
 
 /// Pictures whose size and day the photo wall reads from their header (#289): the formats Arke
-/// decodes and camera raw files. Only a few small reads at the start, whatever the size; never a
-/// cloud placeholder.
+/// decodes, camera raw files and JPEG XL (#1661). Only a few small reads at the start, whatever
+/// the size; never a cloud placeholder.
 pub fn can_read_photo_header(entry: &Entry) -> bool {
     entry.kind == EntryKind::File
         && !entry.is_cloud_placeholder()
         && entry.size > 0
         && (is_decodable_image_extension(entry.extension())
-            || crate::raw::is_raw_extension(entry.extension()))
+            || crate::raw::is_raw_extension(entry.extension())
+            || is_jxl_extension(entry.extension()))
+}
+
+/// Whether `entry` is a video or audio file whose length is worth asking the system for (the
+/// Length column): a file here, not a cloud placeholder (reading it would download it) and not
+/// empty.
+pub fn can_read_media_length(entry: &Entry) -> bool {
+    entry.kind == EntryKind::File
+        && !entry.is_cloud_placeholder()
+        && entry.size > 0
+        && matches!(file_kind(entry), FileKind::Video | FileKind::Audio)
 }
 
 /// An SVG is text; one bigger than this is mostly an embedded picture or a hostile file, so it
@@ -766,6 +824,47 @@ mod tests {
         assert_eq!(sniffed_kind(fs.as_ref(), &named, &entry), FileKind::Text);
     }
 
+    /// `go.mod` and `go.sum` are text, whatever the program registered for `.mod` (a camcorder
+    /// video format) says (#1607): by their exact names, never asking Windows for an icon.
+    #[test]
+    fn go_module_files_are_code() {
+        for name in ["go.mod", "go.sum", "go.work", "go.work.sum", "GO.MOD"] {
+            let entry = file(name, 100);
+            assert_eq!(file_kind(&entry), FileKind::Code, "{name}");
+            assert!(!wants_type_icon(&entry), "{name}");
+            assert!(!can_handler_thumbnail(&entry), "{name}");
+        }
+        for name in ["video.mod", "mymod.sum", "go.mod.bak", "ego.mod"] {
+            assert_ne!(file_kind(&file(name, 100)), FileKind::Code, "{name}");
+        }
+    }
+
+    /// A `.mod` file other than a Go one is told by its first bytes, where they are read: the
+    /// camcorder's MPEG program stream is a video, a text file is text (#1607).
+    #[test]
+    fn mod_files_are_told_by_their_content() {
+        let fs = crate::fake::FakeFs::new();
+        let dir = Path::new("/mods");
+        let clip = dir.join("MOV001.MOD");
+        let notes = dir.join("notes.mod");
+        let other = dir.join("data.mod");
+        fs.set_content(&clip, b"\0\0\x01\xba\x44\0\x04\0\x04\x01".to_vec());
+        fs.set_content(&notes, b"module example.com/m\n\ngo 1.22\n".to_vec());
+        fs.set_content(&other, b"\x1f\x8b\x08\0\0\0\0\0".to_vec());
+        let kind = |path: &Path, size| {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            sniffed_kind(fs.as_ref(), path, &file(name, size))
+        };
+        assert_eq!(kind(&clip, 10), FileKind::Video);
+        assert_eq!(kind(&notes, 30), FileKind::Text);
+        assert_eq!(kind(&other, 8), FileKind::Other);
+        assert_eq!(
+            known_kind(&clip, &file("MOV001.MOD", 10)),
+            FileKind::Video,
+            "remembered for the UI thread"
+        );
+    }
+
     /// OneDrive online-only files: no thumbnail and no system icon (both read the content,
     /// which triggers a download).
     #[test]
@@ -983,6 +1082,32 @@ mod tests {
         assert!(!can_shell_image_thumbnail(&online_only));
         let dir = Entry::new("a.heic", EntryKind::Dir, 0, None, 0);
         assert!(!can_shell_image_thumbnail(&dir));
+    }
+
+    /// JPEG XL is a picture Windows makes the thumbnail and preview of (when its codec is
+    /// installed), as for HEIC; its size, which Windows' picture doesn't give, is read from the
+    /// file's header (#1657 #1661).
+    #[test]
+    fn jpeg_xl_is_a_picture_with_a_size_to_read() {
+        for name in ["a.jxl", "B.JXL"] {
+            let entry = file(name, 1000);
+            assert_eq!(file_kind(&entry), FileKind::Image, "{name}");
+            assert!(can_shell_image_thumbnail(&entry), "{name}");
+            assert!(can_read_photo_header(&entry), "{name}");
+            assert!(!can_thumbnail(&entry), "{name}: Arke has no decoder");
+            assert!(!can_oversized_thumbnail(&entry), "{name}: not asked twice");
+        }
+        assert!(!can_read_photo_header(&file("empty.jxl", 0)));
+        let online_only = Entry::new("a.jxl", EntryKind::File, 1000, None, 0x40_0000);
+        assert!(!can_read_photo_header(&online_only));
+        assert!(
+            !can_read_photo_header(&file("a.heic", 1000)),
+            "no header reader for it"
+        );
+        // A file without an extension is told by the container's signature.
+        let container = b"\0\0\0\x0cJXL \r\n\x87\n\0\0\0\x14ftypjxl \0\0\0\0jxl ";
+        assert_eq!(kind_of_content(container), FileKind::Image);
+        assert_ne!(kind_of_content(b"\xff\x0a"), FileKind::Image);
     }
 
     #[test]

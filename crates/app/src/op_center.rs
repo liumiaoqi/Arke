@@ -225,6 +225,12 @@ impl Job {
             && !self.progress.asking.load(Ordering::Relaxed)
     }
 
+    /// Waiting for the user's answer to a question it asked before doing anything: names taken in
+    /// its destination, or items that don't fit the Recycle Bin.
+    pub(crate) fn asks(&self) -> bool {
+        self.running() && self.progress.asking.load(Ordering::Relaxed)
+    }
+
     pub(crate) fn done_items(&self) -> u64 {
         self.progress.done.load(Ordering::Relaxed)
     }
@@ -338,7 +344,16 @@ impl Job {
             .subject
             .as_ref()
             .map(|(name, count)| (name.as_str(), *count));
-        title_parts(self.verb, subject, &rust_i18n::locale())
+        // Windows asked about items too big for the Recycle Bin, and the user agreed (#1132).
+        let for_good = self
+            .progress
+            .deleted_for_good
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let verb = match self.verb {
+            "op.recycle" if for_good => "op.delete_permanently",
+            verb => verb,
+        };
+        title_parts(verb, subject, &rust_i18n::locale())
     }
 
     /// Line below the title: progress, speed, time left, or the final result.
@@ -1123,6 +1138,13 @@ impl OpCenter {
         })
     }
 
+    /// What has run job `id`'s operation so far ("fast copy", "copy engine"...), for the log.
+    pub(crate) fn ran(cx: &App, id: u64) -> Vec<&'static str> {
+        cx.try_global::<Self>()
+            .and_then(|center| center.jobs.iter().find(|job| job.id == id))
+            .map_or_default(|job| job.progress.log.paths())
+    }
+
     /// The failed job has this list of every failed item behind its summary.
     pub(crate) fn set_failures(cx: &mut App, id: u64, list: crate::shell::FailureList) {
         if !cx.has_global::<Self>() {
@@ -1324,9 +1346,7 @@ mod tests {
     #[test]
     fn the_title_keeps_the_count_apart_from_the_name() {
         let name = "ClassifiedArchive-2026-final.zip";
-        for locale in [
-            "en", "zh-TW", "zh-CN", "ja", "de", "es", "pt-BR", "ru", "fr", "ko", "th",
-        ] {
+        for locale in arke_lang::codes() {
             for verb in ["op.copy", "op.move", "op.recycle"] {
                 let parts = title_parts(verb, Some((name, 1234)), locale);
                 assert_eq!(parts.name, name, "{locale} {verb}: {parts:?}");
@@ -1397,6 +1417,15 @@ mod tests {
         assert_eq!(job.detail(), t!("ops.state_preparing"));
         progress.work_total.store(20_022, Ordering::Relaxed);
         assert_eq!(job.detail(), tn!("ops.state_preparing_items", 20_022));
+        // Too big for the Recycle Bin, and deleted for good once Windows had asked (#1132).
+        let recycled = t!("ops.recycle_one", name = "big");
+        assert_eq!(job.title(), recycled);
+        progress.deleted_for_good.store(true, Ordering::Relaxed);
+        assert!(
+            job.title().contains(&*t!("op.delete_permanently")),
+            "{}",
+            job.title()
+        );
     }
 
     /// A job counted in bytes that hasn't read any yet (a big file dragged out of a zip while

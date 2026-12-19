@@ -56,7 +56,10 @@ pub(crate) fn read(path: &Path) -> AclState {
         return AclState::Unavailable;
     };
     let mut info = parse_acl(&acl);
-    if let Some(user) = std::env::var("USERNAME").ok().filter(|user| !user.is_empty()) {
+    if let Some(user) = std::env::var("USERNAME")
+        .ok()
+        .filter(|user| !user.is_empty())
+    {
         let scope: &[&str] = if path.is_dir() {
             &["-accepteula", "-q", "-nobanner", "-d"]
         } else {

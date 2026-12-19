@@ -52,9 +52,23 @@ pub struct OsError {
 }
 
 impl OsError {
+    /// An error with `code` and `message`, for what a system call would have reported.
+    pub fn new(code: i32, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
     /// The system's code for it (on Windows, the HRESULT).
     pub const fn code(&self) -> i32 {
         self.code
+    }
+
+    /// "Class not registered" (`REGDB_E_CLASSNOTREG`, 0x80040154): what asking for a Windows
+    /// component that isn't installed answers, as the PDF one is on a slimmed-down Windows.
+    pub const fn is_class_not_registered(&self) -> bool {
+        self.code == -2_147_221_164
     }
 
     /// The system's text for it, as given (it may be empty).
@@ -724,6 +738,39 @@ pub struct RecycledItem {
     pub is_dir: bool,
 }
 
+/// What a delete asks before anything of it moves: some of its items don't fit the Recycle Bin, and
+/// could only be deleted for good (#1132).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BinQuestion {
+    /// How many items the delete has in all.
+    pub total: usize,
+    /// The ones that don't fit, in the delete's order: each alone bigger than its drive's bin may
+    /// hold, or past it together with the items before it.
+    pub over: Vec<PathBuf>,
+}
+
+impl BinQuestion {
+    /// How many items go to the Recycle Bin, unless the answer is [`BinAnswer::Cancel`].
+    pub const fn fitting(&self) -> usize {
+        self.total.saturating_sub(self.over.len())
+    }
+}
+
+/// The answer to a [`BinQuestion`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinAnswer {
+    /// Recycle what fits and delete the rest for good. The recycle itself never does the latter:
+    /// whoever asked does it, once what fits is in the bin.
+    All,
+    /// Recycle what fits and leave the rest where it is.
+    Fitting,
+    /// Delete nothing.
+    Cancel,
+}
+
+/// Asks a [`BinQuestion`] and waits for the answer, on the operation's own thread.
+pub type AskBin = Arc<dyn Fn(BinQuestion) -> BinAnswer + Send + Sync>;
+
 /// The shell's own IDs of Recycle Bin items, read in the background when a drag of them starts
 /// so the drag can leave the window (see `drag_out_recycled`): plain bytes, so they can cross
 /// threads. Empty (the default) when nothing could be read.
@@ -777,6 +824,12 @@ pub struct OpProgress {
     /// over, #678): the time it took so far counts for neither the speed nor the time left. Taken
     /// back by whoever shows the progress.
     pub restart: std::sync::atomic::AtomicBool,
+    /// Items on their way to the Recycle Bin were deleted for good instead: Windows asked, as
+    /// they didn't fit, and the user agreed (#1132).
+    pub deleted_for_good: std::sync::atomic::AtomicBool,
+    /// Asks about items that don't fit the Recycle Bin before any item moves (#1132). Without it,
+    /// what fits is recycled and the rest reported ([`FailReason::TooBigForBin`]).
+    pub ask_bin: parking_lot::Mutex<Option<AskBin>>,
     /// Paused from its card: the operation starts no new work until resumed (see [`Pause`]).
     pub pause: Pause,
     /// What the operation did, for the one line it leaves in the log when it ends.
@@ -1027,6 +1080,62 @@ pub enum DriveKind {
     RamDisk,
     /// What the system doesn't say.
     Unknown,
+}
+
+/// The Windows version as Windows words it, for a problem report.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowsEdition {
+    /// "Windows 11 Pro".
+    pub product: String,
+    /// The release, "25H2", when Windows names one.
+    pub release: Option<String>,
+    /// The build number, 26200.
+    pub build: u32,
+    /// The build's revision (the part after the dot of `26200.7019`).
+    pub revision: Option<u32>,
+}
+
+/// A library loaded in Arke's process that Microsoft didn't publish.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadedModule {
+    /// Its file name, without a folder.
+    pub name: String,
+    /// The company its version information names, when it has any.
+    pub publisher: Option<String>,
+}
+
+/// One monitor as a problem report describes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MonitorReport {
+    /// Its resolution in pixels, as the display is set to (not as a program that doesn't know
+    /// about scaling is told).
+    pub size: (u32, u32),
+    /// Its scale in whole percent (200 for 192 dpi).
+    pub scale: u32,
+    /// The main monitor.
+    pub primary: bool,
+}
+
+/// What Windows says of how a window is shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowDisplay {
+    /// The size of the window's drawing area in pixels, as Windows has it.
+    pub size: (u32, u32),
+    /// The scale Windows uses for it, in whole percent.
+    pub scale: u32,
+    /// How the window's program is said to handle scaling ("per-monitor v2", "unaware"...).
+    pub awareness: &'static str,
+}
+
+/// The monitors, and how Arke handles their scaling, for a problem report.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DisplayReport {
+    /// Each monitor.
+    pub monitors: Vec<MonitorReport>,
+    /// How the process handles scaling, as Windows has it ("per-monitor v2", "unaware"...).
+    pub awareness: Option<&'static str>,
+    /// The window asked about.
+    pub window: Option<WindowDisplay>,
 }
 
 /// An app Windows offers for a file's type under "Open with" (#821), as the menu host reads it
