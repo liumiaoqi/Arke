@@ -86,20 +86,6 @@ fn clip(line: &str) -> String {
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn entry_paths_strip_the_nt_prefix() {
-        assert_eq!(
-            entry_path(r"*1\??\C:\Users\a\b.tmp").as_deref(),
-            Some(r"c:\users\a\b.tmp")
-        );
-        assert_eq!(entry_path("文件名、目录名或卷标语法不正确。"), None);
-    }
-}
-
 /// `PENDMOVES_EXE`, else PendMoves in `SYSINTERNALS_DIR`, else the first one on `PATH`.
 fn pendmoves_exe() -> Option<PathBuf> {
     const NAMES: [&str; 2] = ["pendmoves64.exe", "pendmoves.exe"];
@@ -124,3 +110,19 @@ fn pendmoves_exe() -> Option<PathBuf> {
         .flat_map(|dir| NAMES.map(|name| dir.join(name)))
         .find(|candidate| candidate.is_file())
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entry_paths_strip_the_nt_prefix() {
+        assert_eq!(
+            entry_path(r"*1\??\C:\Users\a\b.tmp").as_deref(),
+            Some(r"c:\users\a\b.tmp")
+        );
+        assert_eq!(entry_path("文件名、目录名或卷标语法不正确。"), None);
+    }
+}
+
