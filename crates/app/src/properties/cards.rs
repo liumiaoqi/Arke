@@ -1184,5 +1184,3 @@ impl Properties {
         Some(card(Icon::Sort, t!("props.space").into_owned(), rows))
     }
 }
-
-

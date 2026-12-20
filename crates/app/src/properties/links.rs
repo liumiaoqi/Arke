@@ -129,4 +129,3 @@ c:\\two\\copy.txt
         assert_eq!(parse("Findlinks v1.1\nCopyright").links, 0);
     }
 }
-

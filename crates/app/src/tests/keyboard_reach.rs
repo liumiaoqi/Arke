@@ -1353,6 +1353,7 @@ keyboard_reach_tests! {
     name_conflict_by_keyboard => "name conflict",
     network_drive_by_keyboard => "network drive",
     archive_password_by_keyboard => "archive password",
+    download_by_keyboard => "download",
     empty_bin_by_keyboard => "empty the Recycle Bin",
     workspaces_by_keyboard => "workspaces",
     #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]

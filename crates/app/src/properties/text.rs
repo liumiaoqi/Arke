@@ -51,11 +51,7 @@ pub(super) fn decode_mixed(bytes: &[u8]) -> String {
 
 /// A byte that can start text: printable ASCII, a space, or a line break.
 fn is_text_byte(byte: u8) -> bool {
-    byte == b' '
-        || byte == b'\t'
-        || byte == b'\r'
-        || byte == b'\n'
-        || byte.is_ascii_graphic()
+    byte == b' ' || byte == b'\t' || byte == b'\r' || byte == b'\n' || byte.is_ascii_graphic()
 }
 
 #[cfg(test)]

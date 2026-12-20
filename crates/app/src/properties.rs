@@ -468,7 +468,7 @@ impl Properties {
             spawn_thread("properties-handles", move || {
                 let _ = handle_tx.send(Msg::Handles(HandlesState::Loading));
                 let _ = handle_tx.send(Msg::Handles(handles::read(&handle_path)));
-            });            // Sigcheck reads a file, not a folder.
+            }); // Sigcheck reads a file, not a folder.
             if !*is_folder {
                 let (sig_path, sig_tx) = (path.clone(), tx.clone());
                 spawn_thread("properties-signature", move || {
@@ -708,7 +708,3 @@ impl InfoRow {
         }
     }
 }
-
-
-
-

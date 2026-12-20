@@ -1318,8 +1318,17 @@ impl Render for DownloadDialog {
                     .child(
                         Button::new("download-options", t!("download.options").into_owned())
                             .variant(crate::components::ButtonVariant::Subtle)
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            .key_stop()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                                 this.show_options = !this.show_options;
+                                // The keyboard goes where the form now is, so a screen reader
+                                // reads the change instead of silence.
+                                let handle = if this.show_options {
+                                    this.proxy.focus_handle(cx)
+                                } else {
+                                    this.url.focus_handle(cx)
+                                };
+                                window.focus(&handle, cx);
                                 cx.notify();
                             })),
                     )

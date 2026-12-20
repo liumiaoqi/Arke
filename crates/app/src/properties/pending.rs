@@ -111,7 +111,6 @@ fn pendmoves_exe() -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,4 +124,3 @@ mod tests {
         assert_eq!(entry_path("文件名、目录名或卷标语法不正确。"), None);
     }
 }
-

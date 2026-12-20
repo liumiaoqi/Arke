@@ -594,5 +594,3 @@ mod tests {
         assert_eq!(balanced_sides(200., 180., None, None), (false, false));
     }
 }
-
-
