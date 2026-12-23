@@ -30,8 +30,6 @@ actions!(download_dialog, [DownloadCancel]);
 const CONTEXT: &str = "DownloadDialog";
 /// Lines kept; the dialog shows the last few.
 const MAX_LINES: usize = 500;
-/// Lines the dialog shows.
-const LOG_SHOWN: usize = 10;
 /// How often the waiter looks at the child.
 const POLL: Duration = Duration::from_millis(50);
 /// No console window for the console program we start.
@@ -376,6 +374,8 @@ pub(crate) struct DownloadDialog {
     queue: VecDeque<Vec<String>>,
     focus: FocusHandle,
     lines: Vec<LogLine>,
+    /// Where the log is scrolled: it follows the newest line.
+    log_scroll: gpui::ScrollHandle,
     /// What a failed run most likely was, shown under the status.
     hint: Option<Hint>,
     /// The tasks of a structured run, by the downloader's task id.
@@ -508,6 +508,7 @@ impl DownloadDialog {
             queue: VecDeque::new(),
             focus: cx.focus_handle(),
             lines: Vec::new(),
+            log_scroll: gpui::ScrollHandle::default(),
             hint: None,
             tasks: BTreeMap::new(),
             summary: None,
@@ -781,6 +782,12 @@ impl DownloadDialog {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // A relative path in a field (a script, a modpack) means the folder shown, not wherever
+        // Arke was started from.
+        let folder = self.folder.read(cx).text().trim().to_owned();
+        if !folder.is_empty() {
+            command.current_dir(&folder);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt as _;
@@ -878,6 +885,7 @@ impl DownloadDialog {
                 self.cancel = None;
             }
         }
+        self.log_scroll.scroll_to_bottom();
         cx.notify();
     }
 
@@ -1282,14 +1290,7 @@ impl Render for DownloadDialog {
         let ready = self.command_args(cx).is_some();
         let status = self.status_text();
         let hint = self.hint.map_or_else(SharedString::default, Hint::text);
-        let log: Vec<LogLine> = self
-            .lines
-            .iter()
-            .rev()
-            .take(LOG_SHOWN)
-            .rev()
-            .cloned()
-            .collect();
+        let log: Vec<LogLine> = self.lines.clone();
         let tasks: Vec<(u32, TaskProgress)> = self
             .tasks
             .iter()
@@ -1369,7 +1370,8 @@ impl Render for DownloadDialog {
                         .flex_col()
                         .gap(theme::s_2())
                         .max_h(gpui::px(150.))
-                        .overflow_hidden()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.log_scroll)
                         .children(log.into_iter().map(|line| {
                             div()
                                 .text_color(if line.error {
@@ -1881,3 +1883,4 @@ mod tests {
         assert!(split_list("  ").is_empty());
     }
 }
+
