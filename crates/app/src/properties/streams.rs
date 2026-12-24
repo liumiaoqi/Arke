@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The Streams card: the alternate data streams of an item, from Sysinternals Streams.
 //! Read-only, in the background; without Streams the card is not drawn.
 //!

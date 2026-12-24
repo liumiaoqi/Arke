@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The Hard links card: every other name of a file's data, from Sysinternals FindLinks.
 //! Read-only, in the background; without FindLinks the card is not drawn.
 //!

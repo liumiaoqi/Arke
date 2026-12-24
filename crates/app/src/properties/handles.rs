@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The Open handles card: which programs have an item open, from the Windows Restart Manager
 //! (`arke-platform`'s `inuse`), the API installers use. Read-only, in the background.
 //!

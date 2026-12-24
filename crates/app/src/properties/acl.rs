@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! The Permissions card: what AccessChk reports about an item's ACL, and the current user's
 //! effective access. Read-only, in the background. Without AccessChk (or when it fails) the card
 //! is simply not drawn.
