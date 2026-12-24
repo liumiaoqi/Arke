@@ -18,6 +18,8 @@ download.title:
   it: Download
   pl: Download
   uk: Download
+  sk: Stiahnuť
+  cs: Stáhnout
 download.folder:
   en: Folder
   zh-TW: 資料夾
@@ -34,6 +36,8 @@ download.folder:
   it: Folder
   pl: Folder
   uk: Folder
+  sk: Priečinok
+  cs: Složka
 download.url:
   en: URL
   zh-TW: URL
@@ -50,6 +54,8 @@ download.url:
   it: URL
   pl: URL
   uk: URL
+  sk: URL
+  cs: URL
 download.name:
   en: File name (optional)
   zh-TW: 檔案名稱（選填）
@@ -66,6 +72,8 @@ download.name:
   it: File name (optional)
   pl: File name (optional)
   uk: File name (optional)
+  sk: Názov súboru (nepovinné)
+  cs: Název souboru (nepovinné)
 download.mirrors:
   en: "Mirrors (comma-separated)"
   zh-TW: "鏡像（逗號分隔）"
@@ -82,6 +90,8 @@ download.mirrors:
   it: "Mirrors (comma-separated)"
   pl: "Mirrors (comma-separated)"
   uk: "Mirrors (comma-separated)"
+  sk: Zrkadlá (oddelené čiarkou)
+  cs: Zrcadla (oddělená čárkou)
 download.force:
   en: Overwrite if it exists
   zh-TW: 已存在時覆寫
@@ -98,6 +108,8 @@ download.force:
   it: Overwrite if it exists
   pl: Overwrite if it exists
   uk: Overwrite if it exists
+  sk: Prepísať, ak existuje
+  cs: Přepsat, pokud existuje
 download.no_cd:
   en: Ignore the server's file name
   zh-TW: 忽略伺服器給的檔名
@@ -114,6 +126,8 @@ download.no_cd:
   it: Ignore the server's file name
   pl: Ignore the server's file name
   uk: Ignore the server's file name
+  sk: Ignorovať názov súboru zo servera
+  cs: Ignorovat název souboru ze serveru
 download.sha1:
   en: SHA-1 (optional)
   zh-TW: SHA-1（選填）
@@ -130,6 +144,8 @@ download.sha1:
   it: SHA-1 (optional)
   pl: SHA-1 (optional)
   uk: SHA-1 (optional)
+  sk: SHA-1 (nepovinné)
+  cs: SHA-1 (nepovinné)
 download.sha256:
   en: SHA-256 (optional)
   zh-TW: SHA-256（選填）
@@ -146,6 +162,8 @@ download.sha256:
   it: SHA-256 (optional)
   pl: SHA-256 (optional)
   uk: SHA-256 (optional)
+  sk: SHA-256 (nepovinné)
+  cs: SHA-256 (nepovinné)
 download.size:
   en: Size in bytes (optional)
   zh-TW: 大小（位元組，選填）
@@ -162,6 +180,8 @@ download.size:
   it: Size in bytes (optional)
   pl: Size in bytes (optional)
   uk: Size in bytes (optional)
+  sk: Veľkosť v bajtoch (nepovinné)
+  cs: Velikost v bajtech (nepovinné)
 download.pack_file:
   en: "Modpack file (.mrpack or .zip)"
   zh-TW: "整合包檔案（.mrpack 或 .zip）"
@@ -178,6 +198,8 @@ download.pack_file:
   it: "Modpack file (.mrpack or .zip)"
   pl: "Modpack file (.mrpack or .zip)"
   uk: "Modpack file (.mrpack or .zip)"
+  sk: Súbor modpacku (.mrpack alebo .zip)
+  cs: Soubor modpacku (.mrpack nebo .zip)
 download.version:
   en: "Minecraft version (e.g. 1.20.1)"
   zh-TW: "Minecraft 版本（例如 1.20.1）"
@@ -194,6 +216,8 @@ download.version:
   it: "Minecraft version (e.g. 1.20.1)"
   pl: "Minecraft version (e.g. 1.20.1)"
   uk: "Minecraft version (e.g. 1.20.1)"
+  sk: Verzia Minecraftu (napr. 1.20.1)
+  cs: Verze Minecraftu (např. 1.20.1)
 download.script:
   en: "Download script (.toml)"
   zh-TW: "下載腳本（.toml）"
@@ -210,6 +234,8 @@ download.script:
   it: "Download script (.toml)"
   pl: "Download script (.toml)"
   uk: "Download script (.toml)"
+  sk: Skript na stiahnutie (.toml)
+  cs: Skript ke stažení (.toml)
 download.parallel:
   en: Run tasks in parallel
   zh-TW: 平行執行任務
@@ -226,6 +252,8 @@ download.parallel:
   it: Run tasks in parallel
   pl: Run tasks in parallel
   uk: Run tasks in parallel
+  sk: Spúšťať úlohy paralelne
+  cs: Spouštět úlohy paralelně
 download.probe_urls:
   en: "URLs (comma-separated)"
   zh-TW: "URL（逗號分隔）"
@@ -242,6 +270,8 @@ download.probe_urls:
   it: "URLs (comma-separated)"
   pl: "URLs (comma-separated)"
   uk: "URLs (comma-separated)"
+  sk: URL adresy (oddelené čiarkou)
+  cs: URL adresy (oddělené čárkou)
 download.probe_seconds:
   en: Seconds per URL
   zh-TW: 每個 URL 測幾秒
@@ -258,6 +288,8 @@ download.probe_seconds:
   it: Seconds per URL
   pl: Seconds per URL
   uk: Seconds per URL
+  sk: Sekundy na URL
+  cs: Sekundy na URL
 download.verify_paths:
   en: "Files or folders (comma-separated)"
   zh-TW: "檔案或資料夾（逗號分隔）"
@@ -274,6 +306,8 @@ download.verify_paths:
   it: "Files or folders (comma-separated)"
   pl: "Files or folders (comma-separated)"
   uk: "Files or folders (comma-separated)"
+  sk: Súbory alebo priečinky (oddelené čiarkou)
+  cs: Soubory nebo složky (oddělené čárkou)
 download.init_force:
   en: Overwrite the existing config
   zh-TW: 覆寫現有設定
@@ -290,6 +324,8 @@ download.init_force:
   it: Overwrite the existing config
   pl: Overwrite the existing config
   uk: Overwrite the existing config
+  sk: Prepísať existujúcu konfiguráciu
+  cs: Přepsat existující konfiguraci
 download.options:
   en: Options
   zh-TW: 選項
@@ -306,6 +342,8 @@ download.options:
   it: Options
   pl: Options
   uk: Options
+  sk: Možnosti
+  cs: Možnosti
 download.proxy:
   en: "Proxy (e.g. http://127.0.0.1:7897)"
   zh-TW: "代理（例如 http://127.0.0.1:7897）"
@@ -322,6 +360,8 @@ download.proxy:
   it: "Proxy (e.g. http://127.0.0.1:7897)"
   pl: "Proxy (e.g. http://127.0.0.1:7897)"
   uk: "Proxy (e.g. http://127.0.0.1:7897)"
+  sk: Proxy (napr. http://127.0.0.1:7897)
+  cs: Proxy (např. http://127.0.0.1:7897)
 download.retry:
   en: Retries
   zh-TW: 重試次數
@@ -338,6 +378,8 @@ download.retry:
   it: Retries
   pl: Retries
   uk: Retries
+  sk: Počet pokusov
+  cs: Počet pokusů
 download.concurrency:
   en: Parallel files
   zh-TW: 同時下載檔案數
@@ -354,6 +396,8 @@ download.concurrency:
   it: Parallel files
   pl: Parallel files
   uk: Parallel files
+  sk: Súbory paralelne
+  cs: Soubory paralelně
 download.piece_conns:
   en: Connections per file
   zh-TW: 每個檔案的分片連線數
@@ -370,6 +414,8 @@ download.piece_conns:
   it: Connections per file
   pl: Connections per file
   uk: Connections per file
+  sk: Spojenia na súbor
+  cs: Spojení na soubor
 download.timeout:
   en: Timeout (seconds)
   zh-TW: 逾時（秒）
@@ -386,6 +432,8 @@ download.timeout:
   it: Timeout (seconds)
   pl: Timeout (seconds)
   uk: Timeout (seconds)
+  sk: Časový limit (sekundy)
+  cs: Časový limit (sekundy)
 download.max_speed:
   en: "Speed limit (e.g. 5M)"
   zh-TW: "限速（例如 5M）"
@@ -402,6 +450,8 @@ download.max_speed:
   it: "Speed limit (e.g. 5M)"
   pl: "Speed limit (e.g. 5M)"
   uk: "Speed limit (e.g. 5M)"
+  sk: Limit rýchlosti (napr. 5M)
+  cs: Limit rychlosti (např. 5M)
 download.config:
   en: Config file
   zh-TW: 設定檔
@@ -418,6 +468,8 @@ download.config:
   it: Config file
   pl: Config file
   uk: Config file
+  sk: Konfiguračný súbor
+  cs: Konfigurační soubor
 download.require_sha1:
   en: Refuse files without a SHA-1
   zh-TW: 沒有 SHA-1 就拒絕下載
@@ -434,6 +486,8 @@ download.require_sha1:
   it: Refuse files without a SHA-1
   pl: Refuse files without a SHA-1
   uk: Refuse files without a SHA-1
+  sk: Odmietnuť súbory bez SHA-1
+  cs: Odmítnout soubory bez SHA-1
 download.queue:
   en: Queue
   zh-TW: 加入佇列
@@ -450,6 +504,8 @@ download.queue:
   it: Queue
   pl: Queue
   uk: Queue
+  sk: Do fronty
+  cs: Do fronty
 download.queued:
   en: "%{count} queued"
   zh-TW: "佇列中 %{count} 項"
@@ -466,6 +522,8 @@ download.queued:
   it: "%{count} queued"
   pl: "%{count} queued"
   uk: "%{count} queued"
+  sk: "Vo fronte: %{count}"
+  cs: "Ve frontě: %{count}"
 download.cancel:
   en: Cancel
   zh-TW: 取消
@@ -482,6 +540,8 @@ download.cancel:
   it: Cancel
   pl: Cancel
   uk: Cancel
+  sk: Zrušiť
+  cs: Zrušit
 download.close:
   en: Close
   zh-TW: 關閉
@@ -498,6 +558,8 @@ download.close:
   it: Close
   pl: Close
   uk: Close
+  sk: Zavrieť
+  cs: Zavřít
 download.running:
   en: "Downloading…"
   zh-TW: "下載中…"
@@ -514,6 +576,8 @@ download.running:
   it: "Downloading…"
   pl: "Downloading…"
   uk: "Downloading…"
+  sk: Sťahuje sa…
+  cs: Stahuje se…
 download.done:
   en: Finished
   zh-TW: 完成
@@ -530,6 +594,8 @@ download.done:
   it: Finished
   pl: Finished
   uk: Finished
+  sk: Dokončené
+  cs: Dokončeno
 download.failed:
   en: "Failed (exit code %{code})"
   zh-TW: "失敗（退出碼 %{code}）"
@@ -546,6 +612,8 @@ download.failed:
   it: "Failed (exit code %{code})"
   pl: "Failed (exit code %{code})"
   uk: "Failed (exit code %{code})"
+  sk: "Zlyhalo (kód ukončenia %{code})"
+  cs: "Selhalo (kód ukončení %{code})"
 download.cancelled:
   en: Cancelled
   zh-TW: 已取消
@@ -562,6 +630,8 @@ download.cancelled:
   it: Cancelled
   pl: Cancelled
   uk: Cancelled
+  sk: Zrušené
+  cs: Zrušeno
 download.missing:
   en: Fill in the fields this mode needs.
   zh-TW: 請填寫這個模式需要的欄位。
@@ -578,6 +648,8 @@ download.missing:
   it: Fill in the fields this mode needs.
   pl: Fill in the fields this mode needs.
   uk: Fill in the fields this mode needs.
+  sk: Vyplňte polia, ktoré tento režim potrebuje.
+  cs: Vyplňte pole, která tento režim potřebuje.
 download.no_exe:
   en: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
   zh-TW: "找不到 mc-downloader.exe。請把它放到 arke.exe 旁邊，或設定 MC_DOWNLOADER_EXE。"
@@ -594,6 +666,8 @@ download.no_exe:
   it: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
   pl: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
   uk: "mc-downloader.exe was not found. Put it next to arke.exe or set MC_DOWNLOADER_EXE."
+  sk: mc-downloader.exe sa nenašiel. Uložte ho vedľa arke.exe alebo nastavte MC_DOWNLOADER_EXE.
+  cs: mc-downloader.exe nebyl nalezen. Umístěte ho vedle arke.exe nebo nastavte MC_DOWNLOADER_EXE.
 download.spawn_failed:
   en: "Could not start mc-downloader: %{error}"
   zh-TW: "無法啟動 mc-downloader：%{error}"
@@ -610,6 +684,8 @@ download.spawn_failed:
   it: "Could not start mc-downloader: %{error}"
   pl: "Could not start mc-downloader: %{error}"
   uk: "Could not start mc-downloader: %{error}"
+  sk: "Nepodarilo sa spustiť mc-downloader: %{error}"
+  cs: "Nepodařilo se spustit mc-downloader: %{error}"
 download.hint_exists:
   en: The file is already there. Tick overwrite to replace it.
   zh-TW: 檔案已存在。勾選「已存在時覆寫」可取代它。
@@ -626,6 +702,8 @@ download.hint_exists:
   it: The file is already there. Tick overwrite to replace it.
   pl: The file is already there. Tick overwrite to replace it.
   uk: The file is already there. Tick overwrite to replace it.
+  sk: Súbor už existuje. Začiarknutím možnosti prepísať ho nahradíte.
+  cs: Soubor už existuje. Zaškrtnutím možnosti přepsat ho nahradíte.
 download.hint_checksum:
   en: The file did not match its checksum. Try downloading it again.
   zh-TW: 檔案校驗不符。請重新下載。
@@ -642,6 +720,8 @@ download.hint_checksum:
   it: The file did not match its checksum. Try downloading it again.
   pl: The file did not match its checksum. Try downloading it again.
   uk: The file did not match its checksum. Try downloading it again.
+  sk: Súbor nezodpovedá kontrolnému súčtu. Skúste ho stiahnuť znova.
+  cs: Soubor neodpovídá kontrolnímu součtu. Zkuste ho stáhnout znovu.
 download.hint_unsafe:
   en: mc-downloader refused an unsafe path.
   zh-TW: mc-downloader 拒絕了不安全的落地路徑。
@@ -658,6 +738,8 @@ download.hint_unsafe:
   it: mc-downloader refused an unsafe path.
   pl: mc-downloader refused an unsafe path.
   uk: mc-downloader refused an unsafe path.
+  sk: mc-downloader odmietol nebezpečnú cestu.
+  cs: mc-downloader odmítl nebezpečnou cestu.
 download.hint_source:
   en: A download source may be missing from mc-downloader's configuration.
   zh-TW: mc-downloader 的設定裡可能缺少下載源。
@@ -674,6 +756,8 @@ download.hint_source:
   it: A download source may be missing from mc-downloader's configuration.
   pl: A download source may be missing from mc-downloader's configuration.
   uk: A download source may be missing from mc-downloader's configuration.
+  sk: V konfigurácii mc-downloader môže chýbať zdroj na stiahnutie.
+  cs: V konfiguraci mc-downloader může chybět zdroj ke stažení.
 download.hint_not_found:
   en: The server said the file was not found (404).
   zh-TW: 伺服器回報找不到檔案（404）。
@@ -690,6 +774,8 @@ download.hint_not_found:
   it: The server said the file was not found (404).
   pl: The server said the file was not found (404).
   uk: The server said the file was not found (404).
+  sk: Server oznámil, že súbor sa nenašiel (404).
+  cs: Server oznámil, že soubor nebyl nalezen (404).
 download.hint_access:
   en: Access denied. Check the folder's permissions or pick another one.
   zh-TW: 拒絕存取。請檢查資料夾權限或換一個。
@@ -706,6 +792,8 @@ download.hint_access:
   it: Access denied. Check the folder's permissions or pick another one.
   pl: Access denied. Check the folder's permissions or pick another one.
   uk: Access denied. Check the folder's permissions or pick another one.
+  sk: Prístup zamietnutý. Skontrolujte povolenia priečinka alebo vyberte iný.
+  cs: Přístup odepřen. Zkontrolujte oprávnění složky nebo vyberte jinou.
 download.hint_disk:
   en: Not enough disk space.
   zh-TW: 磁碟空間不足。
@@ -722,6 +810,8 @@ download.hint_disk:
   it: Not enough disk space.
   pl: Not enough disk space.
   uk: Not enough disk space.
+  sk: Nedostatok miesta na disku.
+  cs: Nedostatek místa na disku.
 download.hint_network:
   en: Network problem. Check the connection or the mirror.
   zh-TW: 網路問題。請檢查連線或鏡像。
@@ -738,6 +828,8 @@ download.hint_network:
   it: Network problem. Check the connection or the mirror.
   pl: Network problem. Check the connection or the mirror.
   uk: Network problem. Check the connection or the mirror.
+  sk: Problém so sieťou. Skontrolujte pripojenie alebo zrkadlo.
+  cs: Problém se sítí. Zkontrolujte připojení nebo zrcadlo.
 download.hint_usage:
   en: The arguments are wrong. Check the fields for this mode.
   zh-TW: 參數不對。請檢查這個模式的欄位。
@@ -754,6 +846,8 @@ download.hint_usage:
   it: The arguments are wrong. Check the fields for this mode.
   pl: The arguments are wrong. Check the fields for this mode.
   uk: The arguments are wrong. Check the fields for this mode.
+  sk: Argumenty nie sú správne. Skontrolujte polia pre tento režim.
+  cs: Argumenty nejsou správné. Zkontrolujte pole pro tento režim.
 download.build_known:
   en: recognized
   zh-TW: 已識別
@@ -770,6 +864,8 @@ download.build_known:
   it: recognized
   pl: recognized
   uk: recognized
+  sk: rozpoznané
+  cs: rozpoznáno
 download.build_mismatch:
   en: "hash mismatch, falling back to the log"
   zh-TW: "雜湊不符，回退到日誌模式"
@@ -786,6 +882,8 @@ download.build_mismatch:
   it: "hash mismatch, falling back to the log"
   pl: "hash mismatch, falling back to the log"
   uk: "hash mismatch, falling back to the log"
+  sk: nezhoda hashu, návrat k záznamu
+  cs: neshoda hashe, návrat k záznamu
 download.build_unpinned:
   en: "no pinned hash, probing"
   zh-TW: "沒有釘住的雜湊，改用探測"
@@ -802,6 +900,8 @@ download.build_unpinned:
   it: "no pinned hash, probing"
   pl: "no pinned hash, probing"
   uk: "no pinned hash, probing"
+  sk: žiadny pevný hash, overuje sa
+  cs: žádný pevný hash, ověřuje se
 download.summary_failed:
   en: "Failed: %{class}"
   zh-TW: "失敗：%{class}"
@@ -818,6 +918,8 @@ download.summary_failed:
   it: "Failed: %{class}"
   pl: "Failed: %{class}"
   uk: "Failed: %{class}"
+  sk: "Zlyhalo: %{class}"
+  cs: "Selhalo: %{class}"
 download.summary_bytes:
   en: "%{size} downloaded"
   zh-TW: "已下載 %{size}"
@@ -834,6 +936,8 @@ download.summary_bytes:
   it: "%{size} downloaded"
   pl: "%{size} downloaded"
   uk: "%{size} downloaded"
+  sk: "Stiahnuté: %{size}"
+  cs: "Staženo: %{size}"
 download.summary_time:
   en: "%{seconds} s"
   zh-TW: "%{seconds} 秒"
@@ -850,6 +954,8 @@ download.summary_time:
   it: "%{seconds} s"
   pl: "%{seconds} s"
   uk: "%{seconds} s"
+  sk: "%{seconds} s"
+  cs: "%{seconds} s"
 download.summary_retries:
   en: "%{count} retries"
   zh-TW: "重試 %{count} 次"
@@ -866,6 +972,8 @@ download.summary_retries:
   it: "%{count} retries"
   pl: "%{count} retries"
   uk: "%{count} retries"
+  sk: "Opakovaní: %{count}"
+  cs: "Opakování: %{count}"
 download.summary_sources:
   en: "%{count} source failures"
   zh-TW: "下載源失敗 %{count} 次"
@@ -882,6 +990,8 @@ download.summary_sources:
   it: "%{count} source failures"
   pl: "%{count} source failures"
   uk: "%{count} source failures"
+  sk: "Zlyhaní zdrojov: %{count}"
+  cs: "Selhání zdrojů: %{count}"
 download.source_probe_threshold:
   en: Source failures before cooling down
   zh-TW: 源熔斷前允許的失敗次數
@@ -898,6 +1008,8 @@ download.source_probe_threshold:
   it: Source failures before cooling down
   pl: Source failures before cooling down
   uk: Source failures before cooling down
+  sk: Zlyhania zdroja pred pozastavením
+  cs: Selhání zdroje před pozastavením
 download.source_cooldown:
   en: Source cooldown (seconds)
   zh-TW: 源冷卻時間（秒）
@@ -914,6 +1026,8 @@ download.source_cooldown:
   it: Source cooldown (seconds)
   pl: Source cooldown (seconds)
   uk: Source cooldown (seconds)
+  sk: Pozastavenie zdroja (sekundy)
+  cs: Pozastavení zdroje (sekundy)
 download.source_share_off:
   en: Use the old source selection
   zh-TW: 使用舊的選源方式
@@ -930,6 +1044,8 @@ download.source_share_off:
   it: Use the old source selection
   pl: Use the old source selection
   uk: Use the old source selection
+  sk: Použiť starý výber zdrojov
+  cs: Použít starý výběr zdrojů
 download.resume_off:
   en: Start the script over (no resume)
   zh-TW: 腳本從頭開始（不續跑）
@@ -946,6 +1062,8 @@ download.resume_off:
   it: Start the script over (no resume)
   pl: Start the script over (no resume)
   uk: Start the script over (no resume)
+  sk: Spustiť skript od začiatku (bez pokračovania)
+  cs: Spustit skript od začátku (bez pokračování)
 download.mode_pack:
   en: Modpack
   zh-TW: 整合包
@@ -962,6 +1080,8 @@ download.mode_pack:
   it: Modpack
   pl: Modpack
   uk: Modpack
+  sk: Modpack
+  cs: Modpack
 download.mode_vanilla:
   en: Vanilla
   zh-TW: 原版
@@ -978,6 +1098,8 @@ download.mode_vanilla:
   it: Vanilla
   pl: Vanilla
   uk: Vanilla
+  sk: Vanilla
+  cs: Vanilla
 download.mode_script:
   en: Script
   zh-TW: 腳本
@@ -994,6 +1116,8 @@ download.mode_script:
   it: Script
   pl: Script
   uk: Script
+  sk: Skript
+  cs: Skript
 download.mode_probe:
   en: Probe
   zh-TW: 測速
@@ -1010,6 +1134,8 @@ download.mode_probe:
   it: Probe
   pl: Probe
   uk: Probe
+  sk: Meranie
+  cs: Měření
 download.mode_verify:
   en: Verify
   zh-TW: 複核
@@ -1026,6 +1152,8 @@ download.mode_verify:
   it: Verify
   pl: Verify
   uk: Verify
+  sk: Overiť
+  cs: Ověřit
 download.mode_init:
   en: Config
   zh-TW: 設定
@@ -1042,3 +1170,5 @@ download.mode_init:
   it: Config
   pl: Config
   uk: Config
+  sk: Konfigurácia
+  cs: Konfigurace
