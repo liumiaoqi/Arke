@@ -177,8 +177,7 @@ impl Session {
             .spawn(move || {
                 let mut answers = answers;
                 if let Some(message) = answers.next() {
-                    let answer =
-                        message.and_then(|m| m.body().deserialize::<(bool, OwnedValue)>());
+                    let answer = message.and_then(|m| m.body().deserialize::<(bool, OwnedValue)>());
                     let _ = tx.send(answer);
                 }
             })

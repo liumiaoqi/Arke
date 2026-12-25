@@ -1664,51 +1664,51 @@ impl Explorer {
                         .overflow_y_scroll()
                         .track_scroll(&popup.scroll)
                         .children(items.iter().enumerate().flat_map(|(ix, item)| {
-                    let current =
-                        popup.current.is_some() && item.path() == popup.current.as_deref();
-                    let icon = match (item.icon, item.path()) {
-                        (None, Some(path)) => folder_icon(media, path, theme::icon())
-                            .asked_as(asker)
-                            .into_any_element(),
-                        (None, None) => kind_icon(FileKind::Folder, theme::icon()),
-                        (Some(icon), Some(path)) => crate::assets::place_visual(
-                            path,
-                            icon,
-                            theme::icon(),
-                            theme::text_muted(),
-                        ),
-                        (Some(icon), None) => {
-                            crate::assets::tinted(icon, theme::icon(), theme::text_muted())
-                        }
-                    };
-                    let line = (item.group && ix > 0).then(|| {
-                        div()
-                            .h(px(1.))
-                            .my(theme::s_4())
-                            .mx(theme::s_8())
-                            .bg(theme::line())
-                            .into_any_element()
-                    });
-                    let row = MenuRow::new(("path-popup-row", ix), item.name.clone())
-                        .icon_element(icon)
-                        .when_some(item.detail.clone(), MenuRow::detail)
-                        .when_some(item.short.clone(), MenuRow::label_element)
-                        .highlighted(popup.keyboard && popup.highlighted == Some(ix))
-                        .bold(current)
-                        .on_click(crate::popup::listener_in(
-                            owner,
-                            cx,
-                            move |this, _: &ClickEvent, window, cx| {
-                                this.popup_go(ix, window, cx);
-                            },
-                        ))
-                        .into_div()
-                        .when(item.short.is_some(), |row| {
-                            row.tooltip(crate::workspace::tooltip(item.name.clone()))
-                        })
-                        .into_any_element();
-                    line.into_iter().chain([row])
-                })),
+                            let current =
+                                popup.current.is_some() && item.path() == popup.current.as_deref();
+                            let icon = match (item.icon, item.path()) {
+                                (None, Some(path)) => folder_icon(media, path, theme::icon())
+                                    .asked_as(asker)
+                                    .into_any_element(),
+                                (None, None) => kind_icon(FileKind::Folder, theme::icon()),
+                                (Some(icon), Some(path)) => crate::assets::place_visual(
+                                    path,
+                                    icon,
+                                    theme::icon(),
+                                    theme::text_muted(),
+                                ),
+                                (Some(icon), None) => {
+                                    crate::assets::tinted(icon, theme::icon(), theme::text_muted())
+                                }
+                            };
+                            let line = (item.group && ix > 0).then(|| {
+                                div()
+                                    .h(px(1.))
+                                    .my(theme::s_4())
+                                    .mx(theme::s_8())
+                                    .bg(theme::line())
+                                    .into_any_element()
+                            });
+                            let row = MenuRow::new(("path-popup-row", ix), item.name.clone())
+                                .icon_element(icon)
+                                .when_some(item.detail.clone(), MenuRow::detail)
+                                .when_some(item.short.clone(), MenuRow::label_element)
+                                .highlighted(popup.keyboard && popup.highlighted == Some(ix))
+                                .bold(current)
+                                .on_click(crate::popup::listener_in(
+                                    owner,
+                                    cx,
+                                    move |this, _: &ClickEvent, window, cx| {
+                                        this.popup_go(ix, window, cx);
+                                    },
+                                ))
+                                .into_div()
+                                .when(item.short.is_some(), |row| {
+                                    row.tooltip(crate::workspace::tooltip(item.name.clone()))
+                                })
+                                .into_any_element();
+                            line.into_iter().chain([row])
+                        })),
                 )
                 // The same scrollbar as the sidebar's places (#427, #558), only while the list is
                 // longer than the menu.
@@ -2154,7 +2154,10 @@ fn folder_row(
         .into_div()
         // The keys stay in the path bar (or with what opened the menu), which isn't around the
         // menu: a screen reader reads the row the arrows are on (#795).
-        .when(highlighted, gpui::StatefulInteractiveElement::a11y_focus_override)
+        .when(
+            highlighted,
+            gpui::StatefulInteractiveElement::a11y_focus_override,
+        )
 }
 
 /// The row of `current` in `items`, if it is there.

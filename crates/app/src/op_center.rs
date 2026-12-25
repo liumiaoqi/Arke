@@ -653,7 +653,7 @@ fn title_parts(verb: &str, subject: Option<(&str, usize)>, locale: &str) -> Titl
 
 /// Items per second; `None` when too short (fewer than two samples) or nothing moved.
 fn rate(items: u64, over: Duration) -> Option<f64> {
-    (over >= Duration::from_secs(1) && items > 0).then(|| items as f64 / over.as_secs_f64())
+    (over >= Duration::from_secs(1) && items > 0).then_some(items as f64 / over.as_secs_f64())
 }
 
 /// Time left at the current speed, given `fraction` done in `elapsed`.

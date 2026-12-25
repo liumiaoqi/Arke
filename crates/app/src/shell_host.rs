@@ -320,6 +320,10 @@ struct HostReply {
 // ───────────────────────── Host side ─────────────────────────
 
 /// Entry point of `arke.exe --shell-host`. Serves requests from stdin until Arke closes it.
+#[expect(
+    clippy::bufreader_stdin,
+    reason = "the reader thread needs a Send + 'static input; StdinLock is not Send"
+)]
 pub(crate) fn run() {
     crate::platform::sys::keep_stdio_private();
     if std::env::args_os().nth(2).is_some_and(|a| a == SPARE_ARG) {

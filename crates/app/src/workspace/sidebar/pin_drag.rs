@@ -208,7 +208,14 @@ impl Render for PinPreview {
                 .shadow(theme::elev_float())
                 .ui_font()
                 .text_color(theme::text())
-                .child(div().absolute().top_0().left_0().size_full().bg(theme::wash_strong()))
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .bg(theme::wash_strong()),
+                )
                 .when(out, |d| d.opacity(PIN_OUT_OPACITY))
         };
         let id = usize::try_from(morph).unwrap_or_default();

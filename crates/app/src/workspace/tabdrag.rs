@@ -637,11 +637,13 @@ impl Sidebar {
             // Let go over the tabs: its position was already updated during the drag, so it only
             // glides into its place. Taken by the slot, which is there for its own tab too (the
             // dragged tab is hidden, and a hidden tab takes no drop).
-            .on_drop(self.on_window(move |this, dragged: &DraggedTab, window, cx| {
-                let over = this.tabs.iter().find(|t| t.id == id);
-                let right = this.sides.as_ref().and(over).map(|t| t.right);
-                this.drop_tab_on_strip(right, false, dragged, window, cx);
-            }))
+            .on_drop(
+                self.on_window(move |this, dragged: &DraggedTab, window, cx| {
+                    let over = this.tabs.iter().find(|t| t.id == id);
+                    let right = this.sides.as_ref().and(over).map(|t| t.right);
+                    this.drop_tab_on_strip(right, false, dragged, window, cx);
+                }),
+            )
             .child(inner)
             .into_any_element()
     }

@@ -1376,24 +1376,26 @@ impl Paint {
                 this.hover_layout(stop, *over, cx);
             }))
             // The Shelf moves with the favorites (R-7): picked up, it went nowhere (#1027).
-            .when(item.orderable(), |d| d.on_drag(
-                DraggedPiece { item },
-                move |dragged: &DraggedPiece, grab, _, cx| {
-                    reorder.lift(dragged.item, grab);
-                    let origin = SettingsStore::try_global(cx)
-                        .map(|store| Snapshot::of(&store.read(cx).settings));
-                    let item = dragged.item;
-                    let _ = ws.update(cx, |this, cx| {
-                        if let Some(editor) = this.edit.as_mut() {
-                            editor.drag_origin = origin;
-                            editor.cursor = Some(stop);
-                            editor.dragging.set(Some(item));
-                        }
-                        cx.notify();
-                    });
-                    cx.new(|_| PieceGhost::of(item))
-                },
-            ));
+            .when(item.orderable(), |d| {
+                d.on_drag(
+                    DraggedPiece { item },
+                    move |dragged: &DraggedPiece, grab, _, cx| {
+                        reorder.lift(dragged.item, grab);
+                        let origin = SettingsStore::try_global(cx)
+                            .map(|store| Snapshot::of(&store.read(cx).settings));
+                        let item = dragged.item;
+                        let _ = ws.update(cx, |this, cx| {
+                            if let Some(editor) = this.edit.as_mut() {
+                                editor.drag_origin = origin;
+                                editor.cursor = Some(stop);
+                                editor.dragging.set(Some(item));
+                            }
+                            cx.notify();
+                        });
+                        cx.new(|_| PieceGhost::of(item))
+                    },
+                )
+            });
         self.mark(el, stop)
     }
 
@@ -1836,9 +1838,11 @@ fn drop_slot() -> Div {
         .whitespace_nowrap()
         // Under the dragged button its words would show around it: lit instead, without them.
         .drag_over::<DraggedPiece>(|style, _, _, _| {
-            style
-                .border_color(theme::signal())
-                .bg(theme::blend(theme::signal_wash(), theme::signal(), 0.25))
+            style.border_color(theme::signal()).bg(theme::blend(
+                theme::signal_wash(),
+                theme::signal(),
+                0.25,
+            ))
         })
         .child(
             div()

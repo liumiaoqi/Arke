@@ -437,18 +437,9 @@ impl LocationPalette {
             .child(hint("Esc", t!("palette.hint_close").to_string()))
             // File search is in the search box at the top right.
             .when(!commands, |d| {
-                d.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_right()
-                        .child(crate::commands::with_key(
-                            t!("palette.find_files_hint"),
-                            "focus_filter",
-                            cx,
-                        )),
-                )
+                d.child(div().flex_1().min_w_0().truncate().text_right().child(
+                    crate::commands::with_key(t!("palette.find_files_hint"), "focus_filter", cx),
+                ))
             })
     }
 }

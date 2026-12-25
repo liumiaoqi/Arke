@@ -280,9 +280,10 @@ impl Sidebar {
             // Its bottom lines up with the paper's.
             .pb(theme::paper_gap())
             // A downloaded update waits: its restart, over the row while it does.
-            .children(crate::workspace::update_page::restart_badge(cx).map(|badge| {
-                div().flex().flex_none().child(badge)
-            }))
+            .children(
+                crate::workspace::update_page::restart_badge(cx)
+                    .map(|badge| div().flex().flex_none().child(badge)),
+            )
             .child(
                 marked(div())
                     .debug_selector(|| "sidebar-foot".to_owned())
@@ -457,7 +458,11 @@ impl Sidebar {
             // Nothing on it: there, but quiet.
             .when(held == 0 && !open, |d| d.opacity(0.6))
             .debug_selector(|| "shelf-icon".to_owned())
-            .child(sized(Icon::Shelf, self.swollen(&key, theme::icon(), cx), open))
+            .child(sized(
+                Icon::Shelf,
+                self.swollen(&key, theme::icon(), cx),
+                open,
+            ))
             .into_any_element();
         let button = Button {
             id: id.into(),

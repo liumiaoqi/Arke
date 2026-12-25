@@ -1130,11 +1130,20 @@ impl Explorer {
                     .text_color(theme::text_subtle())
                     .child(arke_core::format::format_count(count)),
             )
-            .child(div().flex_1().h(px(1.)).mb(crate::theme::scaled_px(6.)).bg(theme::line()))
-            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _: &gpui::MouseDownEvent, _, _| {
-                // Don't start a marquee from a header.
-                this.press.row = true;
-            }))
+            .child(
+                div()
+                    .flex_1()
+                    .h(px(1.))
+                    .mb(crate::theme::scaled_px(6.))
+                    .bg(theme::line()),
+            )
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _: &gpui::MouseDownEvent, _, _| {
+                    // Don't start a marquee from a header.
+                    this.press.row = true;
+                }),
+            )
             // The groups' own menu: collapse or expand them all (#489), and what they follow.
             .on_mouse_down(
                 gpui::MouseButton::Right,
@@ -1164,7 +1173,11 @@ impl Explorer {
                     Vec::new()
                 };
                 let end = (start + span).min(view.len());
-                names.extend(view[start.min(end)..end].iter().map(|e| Arc::clone(&e.name)));
+                names.extend(
+                    view[start.min(end)..end]
+                        .iter()
+                        .map(|e| Arc::clone(&e.name)),
+                );
                 this.selection.select_names(names);
                 this.selection
                     .set_cursor_name(view.get(start).map(|e| Arc::clone(&e.name)));

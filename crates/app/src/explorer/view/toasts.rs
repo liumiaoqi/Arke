@@ -360,7 +360,8 @@ impl Explorer {
                 .collect();
         // Progress toasts wait: short jobs are only in the operation center.
         if let Some(job) = self
-            .archives.jobs
+            .archives
+            .jobs
             // The one running; the others wait in the progress center.
             .first()
             .filter(|job| !admin.iter().any(|(id, ..)| *id == job.job))

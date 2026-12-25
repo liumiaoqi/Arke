@@ -478,20 +478,24 @@ impl Sidebar {
     }
 
     fn tab_close_button(&self, ix: usize) -> IconButton {
-        IconButton::new(("tab-close", ix), Icon::Close, t!("sidebar.close_tab").into_owned())
-            .size(IconButtonSize::Small)
-            .icon_color(theme::text_subtle())
-            // Every icon-only button says what it does, as the pin beside it does.
-            .tooltip(crate::workspace::tooltip(
-                t!("sidebar.close_tab").to_string(),
-            ))
-            .on_click(self.on_window(move |this, _: &ClickEvent, window, cx| {
-                cx.stop_propagation();
-                // The next tab comes under the pointer: a second click there isn't a double
-                // click on it (#471).
-                this.tab_drag.clicked = None;
-                this.close_tab_with_mouse(ix, window, cx);
-            }))
+        IconButton::new(
+            ("tab-close", ix),
+            Icon::Close,
+            t!("sidebar.close_tab").into_owned(),
+        )
+        .size(IconButtonSize::Small)
+        .icon_color(theme::text_subtle())
+        // Every icon-only button says what it does, as the pin beside it does.
+        .tooltip(crate::workspace::tooltip(
+            t!("sidebar.close_tab").to_string(),
+        ))
+        .on_click(self.on_window(move |this, _: &ClickEvent, window, cx| {
+            cx.stop_propagation();
+            // The next tab comes under the pointer: a second click there isn't a double
+            // click on it (#471).
+            this.tab_drag.clicked = None;
+            this.close_tab_with_mouse(ix, window, cx);
+        }))
     }
 
     /// What a press on tab `ix` does, wherever on it: go to it, close it (middle button) or open

@@ -542,122 +542,122 @@ impl Sidebar {
         // Under a group's title it is one deeper, though not indented for it.
         let level = depth + self.keys.nest.get();
         let row = div()
-                .id(key.clone())
-                .a11y_lazy(gpui::Role::TreeItem, spoken)
-                .debug_selector(|| format!("sidebar {label}"))
-                // Nesting level, from 0 as AccessKit counts it (UI Automation gets it plus one);
-                // "selected" only on the current row.
-                .aria_level(level)
-                // Rows are drawn one after another; each is read as under its parent's row.
-                .a11y_tree_row(expanded.then_some(&key), parent)
-                .when(here, |d| d.aria_selected(true))
-                .when(!leaf, |d| d.aria_expanded(expanded))
-                .relative()
-                .h(if space.is_some() {
-                    theme::h_row_side() + drive_row_extra()
-                } else {
-                    theme::h_row_side()
-                })
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(theme::s_4())
-                .pl(indent + theme::s_4())
-                .pr(theme::s_8())
-                .rounded(theme::r_8())
-                .cursor_pointer()
-                .when(unconnected, |d| d.text_color(theme::text_subtle()))
-                // Current location: neutral wash, drawn by the row once its highlight has
-                // travelled here (#605).
-                .when(here, |d| {
-                    let glide = &self.places_glide;
-                    d.when(!glide.moving(), |d| d.bg(theme::selection()))
-                        .child(glide.mark(row_look()))
-                })
-                .when(!here, |d| d.hover(|s| s.bg(theme::wash())))
-                .child(Self::tree_chevron(
+            .id(key.clone())
+            .a11y_lazy(gpui::Role::TreeItem, spoken)
+            .debug_selector(|| format!("sidebar {label}"))
+            // Nesting level, from 0 as AccessKit counts it (UI Automation gets it plus one);
+            // "selected" only on the current row.
+            .aria_level(level)
+            // Rows are drawn one after another; each is read as under its parent's row.
+            .a11y_tree_row(expanded.then_some(&key), parent)
+            .when(here, |d| d.aria_selected(true))
+            .when(!leaf, |d| d.aria_expanded(expanded))
+            .relative()
+            .h(if space.is_some() {
+                theme::h_row_side() + drive_row_extra()
+            } else {
+                theme::h_row_side()
+            })
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(theme::s_4())
+            .pl(indent + theme::s_4())
+            .pr(theme::s_8())
+            .rounded(theme::r_8())
+            .cursor_pointer()
+            .when(unconnected, |d| d.text_color(theme::text_subtle()))
+            // Current location: neutral wash, drawn by the row once its highlight has
+            // travelled here (#605).
+            .when(here, |d| {
+                let glide = &self.places_glide;
+                d.when(!glide.moving(), |d| d.bg(theme::selection()))
+                    .child(glide.mark(row_look()))
+            })
+            .when(!here, |d| d.hover(|s| s.bg(theme::wash())))
+            .child(Self::tree_chevron(
+                Rc::clone(&shared),
+                depth,
+                favorite,
+                expanded,
+                leaf,
+                cue,
+                cx,
+            ))
+            .child(match icon {
+                TreeIcon::Place(icon) => {
+                    crate::assets::place_visual(path, icon, theme::icon(), theme::text_muted())
+                }
+                TreeIcon::Folder => self.tree_folder_icon(Rc::clone(&shared), cx),
+                TreeIcon::Custom(image) => file_icon(image, theme::icon()),
+            })
+            .child(match renaming {
+                Some(input) => crate::place_names::rename_box(input),
+                None => tree_label(label, space).into_any_element(),
+            })
+            // A favorite's own row takes drops where it is drawn in the list
+            // (`Self::pin_list_row`), which knows its place there.
+            .when(!(favorite && depth == 0), |d| {
+                let place = DropPlace::folder(
                     Rc::clone(&shared),
-                    depth,
-                    favorite,
-                    expanded,
-                    leaf,
-                    cue,
-                    cx,
-                ))
-                .child(match icon {
-                    TreeIcon::Place(icon) => {
-                        crate::assets::place_visual(path, icon, theme::icon(), theme::text_muted())
-                    }
-                    TreeIcon::Folder => self.tree_folder_icon(Rc::clone(&shared), cx),
-                    TreeIcon::Custom(image) => file_icon(image, theme::icon()),
-                })
-                .child(match renaming {
-                    Some(input) => crate::place_names::rename_box(input),
-                    None => tree_label(label, space).into_any_element(),
-                })
-                // A favorite's own row takes drops where it is drawn in the list
-                // (`Self::pin_list_row`), which knows its place there.
-                .when(!(favorite && depth == 0), |d| {
-                    let place = DropPlace::folder(
-                        Rc::clone(&shared),
-                        Role::Tree { children: !leaf },
-                        crate::spring::Target::Workspace(self.workspace.clone()),
-                    )
-                    .key(key.clone())
-                    .favorites_tree(favorite);
-                    d.with_file_drop(place, cx)
-                })
-                .on_click(cx.listener(move |_, e: &ClickEvent, _, cx| {
-                    // Like File Explorer's navigation pane: the first click opens the folder,
-                    // a double-click also expands or collapses it (#242). The clicks after the
-                    // first don't open it again (that would reload it).
-                    match e.click_count() {
-                        0 | 1 => cx.emit(SidebarEvent::Open {
+                    Role::Tree { children: !leaf },
+                    crate::spring::Target::Workspace(self.workspace.clone()),
+                )
+                .key(key.clone())
+                .favorites_tree(favorite);
+                d.with_file_drop(place, cx)
+            })
+            .on_click(cx.listener(move |_, e: &ClickEvent, _, cx| {
+                // Like File Explorer's navigation pane: the first click opens the folder,
+                // a double-click also expands or collapses it (#242). The clicks after the
+                // first don't open it again (that would reload it).
+                match e.click_count() {
+                    0 | 1 => cx.emit(SidebarEvent::Open {
+                        path: open.to_path_buf(),
+                        modifiers: e.modifiers(),
+                    }),
+                    2 if !leaf && !e.modifiers().control => {
+                        cx.emit(SidebarEvent::ToggleFolder {
                             path: open.to_path_buf(),
-                            modifiers: e.modifiers(),
-                        }),
-                        2 if !leaf && !e.modifiers().control => {
-                            cx.emit(SidebarEvent::ToggleFolder {
-                                path: open.to_path_buf(),
-                                favorite,
-                            });
-                        }
-                        _ => {}
-                    }
-                }))
-                .on_mouse_down(
-                    MouseButton::Middle,
-                    cx.listener(move |_, e: &MouseDownEvent, _, cx| {
-                        cx.emit(SidebarEvent::OpenMiddle {
-                            path: tab_path.to_path_buf(),
-                            modifiers: e.modifiers,
-                        });
-                    }),
-                )
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |_, e: &MouseDownEvent, _, cx| {
-                        // Taken here, as opening the menu took it: the press is this row's.
-                        cx.stop_propagation();
-                        cx.emit(SidebarEvent::FolderMenu {
-                            path: menu_path.to_path_buf(),
-                            depth,
                             favorite,
-                            position: e.position,
                         });
-                    }),
-                )
-                .when_some(space_tip, |d, (free, total)| {
-                    d.tooltip(move |_, cx| {
-                        let text = t!(
-                            "home.space",
-                            free = arke_core::format::format_size(free),
-                            total = arke_core::format::format_size(total)
-                        );
-                        cx.new(|_| Tooltip(text.into_owned().into())).into()
-                    })
+                    }
+                    _ => {}
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |_, e: &MouseDownEvent, _, cx| {
+                    cx.emit(SidebarEvent::OpenMiddle {
+                        path: tab_path.to_path_buf(),
+                        modifiers: e.modifiers,
+                    });
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |_, e: &MouseDownEvent, _, cx| {
+                    // Taken here, as opening the menu took it: the press is this row's.
+                    cx.stop_propagation();
+                    cx.emit(SidebarEvent::FolderMenu {
+                        path: menu_path.to_path_buf(),
+                        depth,
+                        favorite,
+                        position: e.position,
+                    });
+                }),
+            )
+            .when_some(space_tip, |d, (free, total)| {
+                d.tooltip(move |_, cx| {
+                    let text = t!(
+                        "home.space",
+                        free = arke_core::format::format_size(free),
+                        total = arke_core::format::format_size(total)
+                    );
+                    cx.new(|_| Tooltip(text.into_owned().into())).into()
                 })
-                .when_some(cut_tip, |d, tip| d.tooltip(crate::workspace::tooltip(tip)));
+            })
+            .when_some(cut_tip, |d, tip| d.tooltip(crate::workspace::tooltip(tip)));
         // Only made while the keyboard is in the sidebar or a screen reader is attached.
         let at = shared;
         let row_menu = Rc::clone(&at);
@@ -1138,10 +1138,11 @@ fn marked_in_tree(here: &Path) -> Cow<'_, Path> {
     if !in_archive(here) {
         return Cow::Borrowed(here);
     }
-    holding_file(here).parent().map_or_else(
-        || Cow::Borrowed(here),
-        |folder| Cow::Owned(folder.to_path_buf()),
-    )
+    holding_file(here)
+        .parent()
+        .map_or(Cow::Borrowed(here), |folder| {
+            Cow::Owned(folder.to_path_buf())
+        })
 }
 
 /// Whether `dir` has at least one subfolder the file list would show. Stops at the first one.

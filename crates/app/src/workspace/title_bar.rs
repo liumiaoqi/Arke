@@ -292,8 +292,12 @@ impl Workspace {
             .when(first && theme::sidebar_gone(), |d| {
                 d.child(Self::window_lead(cx))
             })
-            .child(drag_area("title-start", cx).flex_none().w(theme::s_8()).h_full())
-
+            .child(
+                drag_area("title-start", cx)
+                    .flex_none()
+                    .w(theme::s_8())
+                    .h_full(),
+            )
             .child(self.render_tab_strip(part, true, window, cx))
             .when(list, |d| d.child(Self::all_tabs_list(part, fold, cx)))
             .when(fold.new_tab, |d| d.child(Self::title_new_tab(part, cx)))

@@ -2265,24 +2265,36 @@ impl Render for HomePage {
             .on_action(cx.listener(Self::home_menu))
             .on_action(cx.listener(Self::home_rename))
             // Shift+Alt with the arrows moves a favorite card (#836); where it went is told.
-            .on_action(cx.listener(|this, action: &crate::key_reorder::MoveEarlier, _, cx| {
-                this.move_card(action.into(), cx);
-            }))
-            .on_action(cx.listener(|this, action: &crate::key_reorder::MoveLater, _, cx| {
-                this.move_card(action.into(), cx);
-            }))
-            .on_action(cx.listener(|this, action: &crate::key_reorder::MoveAbove, _, cx| {
-                this.move_card(action.into(), cx);
-            }))
-            .on_action(cx.listener(|this, action: &crate::key_reorder::MoveBelow, _, cx| {
-                this.move_card(action.into(), cx);
-            }))
-            .on_action(cx.listener(|this, action: &crate::key_reorder::MoveFirst, _, cx| {
-                this.move_card(action.into(), cx);
-            }))
-            .on_action(cx.listener(|this, action: &crate::key_reorder::MoveLast, _, cx| {
-                this.move_card(action.into(), cx);
-            }))
+            .on_action(
+                cx.listener(|this, action: &crate::key_reorder::MoveEarlier, _, cx| {
+                    this.move_card(action.into(), cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &crate::key_reorder::MoveLater, _, cx| {
+                    this.move_card(action.into(), cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &crate::key_reorder::MoveAbove, _, cx| {
+                    this.move_card(action.into(), cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &crate::key_reorder::MoveBelow, _, cx| {
+                    this.move_card(action.into(), cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &crate::key_reorder::MoveFirst, _, cx| {
+                    this.move_card(action.into(), cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, action: &crate::key_reorder::MoveLast, _, cx| {
+                    this.move_card(action.into(), cx);
+                }),
+            )
             .a11y_announce(|| self.said.clone())
             .size_full()
             .overflow_y_scroll()

@@ -126,7 +126,9 @@ impl Explorer {
             .items_center()
             .gap(theme::s_6())
             .when(collapsed, gpui::Styled::justify_center)
-            .when(!collapsed && !in_path, |d| d.pl(theme::s_12()).pr(theme::s_4()))
+            .when(!collapsed && !in_path, |d| {
+                d.pl(theme::s_12()).pr(theme::s_4())
+            })
             // The path bar's padding, so the chip sits where the breadcrumbs start.
             .when(in_path, |d| d.px(theme::s_4()))
             .rounded(theme::r_8())
@@ -1337,7 +1339,11 @@ fn split_button(
     crate::components::Toggle::new(
         // Different ids per state so the old tooltip ("Split into two panes") doesn't linger
         // after the click.
-        if split { "toggle-split-off" } else { "toggle-split" },
+        if split {
+            "toggle-split-off"
+        } else {
+            "toggle-split"
+        },
         Icon::Split,
         label,
         split,

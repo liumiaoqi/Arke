@@ -1146,35 +1146,38 @@ impl Explorer {
             .my_auto()
             .bg(theme::line());
         let dragging = self.details.drag.is_some_and(|d| d.0 == col);
-        Splitter::new(("col-resize", col as usize), gpui::CursorStyle::ResizeLeftRight)
-            .look(Look::Subtle)
-            .dragging(dragging)
-            .on_start(cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                log::info!("column resize start: {col:?}");
-                this.activate_on_press(cx);
-                this.details.drag = Some((col, e.position.x, this.column_width(col)));
-            }))
-            .on_double_click(cx.listener(move |this, _: &MouseDownEvent, window, cx| {
-                this.activate_on_press(cx);
-                this.autofit_column(col, window, cx);
-            }))
-            // The column's left edge stays put; its right edge moves as far as the cursor did since
-            // the press, so it neither jumps to the cursor nor lags behind it.
-            .on_drag(cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| {
-                if let Some((c, from, start)) = this.details.drag
-                    && c == col
-                {
-                    this.size_column(col, Some(start + e.position.x - from), cx);
-                    cx.notify();
-                }
-            }))
-            .on_end(cx.listener(|this, _: &DragEnd, _, cx| {
-                if this.details.drag.take().is_some() {
-                    this.save_column_widths(cx);
-                    cx.notify();
-                }
-            }))
-            .render(hit, line)
+        Splitter::new(
+            ("col-resize", col as usize),
+            gpui::CursorStyle::ResizeLeftRight,
+        )
+        .look(Look::Subtle)
+        .dragging(dragging)
+        .on_start(cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+            log::info!("column resize start: {col:?}");
+            this.activate_on_press(cx);
+            this.details.drag = Some((col, e.position.x, this.column_width(col)));
+        }))
+        .on_double_click(cx.listener(move |this, _: &MouseDownEvent, window, cx| {
+            this.activate_on_press(cx);
+            this.autofit_column(col, window, cx);
+        }))
+        // The column's left edge stays put; its right edge moves as far as the cursor did since
+        // the press, so it neither jumps to the cursor nor lags behind it.
+        .on_drag(cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| {
+            if let Some((c, from, start)) = this.details.drag
+                && c == col
+            {
+                this.size_column(col, Some(start + e.position.x - from), cx);
+                cx.notify();
+            }
+        }))
+        .on_end(cx.listener(|this, _: &DragEnd, _, cx| {
+            if this.details.drag.take().is_some() {
+                this.save_column_widths(cx);
+                cx.notify();
+            }
+        }))
+        .render(hit, line)
     }
 }
 

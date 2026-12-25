@@ -132,7 +132,7 @@ impl IndexService {
                 }
             }
         }
-        let more = walked.as_deref().map(&per_child);
+        let more = walked.as_deref().map(per_child);
         let mut space = crate::dirsize::Space {
             usage: direct,
             children: Vec::with_capacity(groups),

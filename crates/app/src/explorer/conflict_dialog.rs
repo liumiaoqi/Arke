@@ -719,7 +719,7 @@ impl Explorer {
                 let at_cursor = open.cursor == ix;
                 // Marked only where the times shown differ: a few seconds apart reads as the same.
                 let newer = conflict.incoming_newer().filter(|_| {
-                    let shown = |side: &Side| side.modified.map(&time);
+                    let shown = |side: &Side| side.modified.map(time);
                     shown(&conflict.incoming) != shown(&conflict.existing)
                 });
                 let line = |label: String, mark: bool| {

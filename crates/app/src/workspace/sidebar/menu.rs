@@ -1362,54 +1362,54 @@ impl Workspace {
                 // Beside the menu's own, not in it: each answers its keys.
                 .children(sub_menu)
                 .child(
-            div()
-                .id("sidebar-menu-keys")
-                .role(gpui::Role::Menu)
-                .when(crate::a11y::active(), |d| {
-                    d.aria_label(t!("a11y.context_menu").into_owned())
-                })
-                .children(told)
-                .absolute()
-                .size_0()
-                // The same keys as the file list's menu (`explorer/menu.rs`).
-                .key_context("ContextMenu")
-                .track_focus(&focus)
-                .on_action(cx.listener(|this, _: &MenuUp, _, cx| {
-                    this.sidebar_menu_step(false, cx);
-                }))
-                .on_action(cx.listener(|this, _: &MenuDown, _, cx| {
-                    this.sidebar_menu_step(true, cx);
-                }))
-                .on_action(cx.listener(|this, _: &MenuHome, _, cx| {
-                    this.sidebar_menu_edge(false, cx);
-                }))
-                .on_action(cx.listener(|this, _: &MenuEnd, _, cx| {
-                    this.sidebar_menu_edge(true, cx);
-                }))
-                // Right opens the row's submenu, which answers Left; otherwise they do nothing (and
-                // don't reach what is behind).
-                .on_action(cx.listener(|_, _: &MenuLeft, _, _| {}))
-                .on_action(cx.listener(|this, _: &MenuRight, window, cx| {
-                    let row = this.menu.as_ref().and_then(|m| {
-                        let ix = m.highlighted?;
-                        opens_submenu(&m.items.get(ix)?.1).then_some(ix)
-                    });
-                    if let Some(ix) = row {
-                        this.open_sub_menu(ix, true, window, cx);
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &MenuConfirm, window, cx| {
-                    this.sidebar_menu_confirm(window, cx);
-                }))
-                .on_action(cx.listener(|this, _: &MenuDismiss, _, cx| {
-                    this.menu = None;
-                    cx.notify();
-                }))
-                .on_key_down(cx.listener(Self::sidebar_menu_key))
-                .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                    this.menu = None;
-                    cx.notify();
-                })),
+                    div()
+                        .id("sidebar-menu-keys")
+                        .role(gpui::Role::Menu)
+                        .when(crate::a11y::active(), |d| {
+                            d.aria_label(t!("a11y.context_menu").into_owned())
+                        })
+                        .children(told)
+                        .absolute()
+                        .size_0()
+                        // The same keys as the file list's menu (`explorer/menu.rs`).
+                        .key_context("ContextMenu")
+                        .track_focus(&focus)
+                        .on_action(cx.listener(|this, _: &MenuUp, _, cx| {
+                            this.sidebar_menu_step(false, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &MenuDown, _, cx| {
+                            this.sidebar_menu_step(true, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &MenuHome, _, cx| {
+                            this.sidebar_menu_edge(false, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &MenuEnd, _, cx| {
+                            this.sidebar_menu_edge(true, cx);
+                        }))
+                        // Right opens the row's submenu, which answers Left; otherwise they do nothing (and
+                        // don't reach what is behind).
+                        .on_action(cx.listener(|_, _: &MenuLeft, _, _| {}))
+                        .on_action(cx.listener(|this, _: &MenuRight, window, cx| {
+                            let row = this.menu.as_ref().and_then(|m| {
+                                let ix = m.highlighted?;
+                                opens_submenu(&m.items.get(ix)?.1).then_some(ix)
+                            });
+                            if let Some(ix) = row {
+                                this.open_sub_menu(ix, true, window, cx);
+                            }
+                        }))
+                        .on_action(cx.listener(|this, _: &MenuConfirm, window, cx| {
+                            this.sidebar_menu_confirm(window, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &MenuDismiss, _, cx| {
+                            this.menu = None;
+                            cx.notify();
+                        }))
+                        .on_key_down(cx.listener(Self::sidebar_menu_key))
+                        .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                            this.menu = None;
+                            cx.notify();
+                        })),
                 )
                 .into_any_element(),
         )

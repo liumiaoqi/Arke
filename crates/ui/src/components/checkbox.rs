@@ -127,7 +127,8 @@ pub fn check_box(state: CheckState, group: Option<SharedString>) -> Stateful<Div
             }),
             // The gray fill is translucent: no border over it, which would darken its edge.
             CheckState::Checked | CheckState::Mixed => {
-                d.bg(fill).border_color(if enabled { fill } else { theme::clear() })
+                d.bg(fill)
+                    .border_color(if enabled { fill } else { theme::clear() })
             }
         })
         .map(|d| match state {

@@ -322,16 +322,18 @@ impl Sidebar {
                     s.bg(theme::signal_wash())
                 }
             })
-            .on_drop(self.on_window(move |this, dragged: &DraggedPin, window, cx| {
-                cx.stop_propagation();
-                let slot = crate::settings::PinSlot::Tile(ix);
-                if dragged.from_tile {
-                    // The tiles already reordered live while it moved: the drop only settles it.
-                    this.drop_tile(&dragged.path, window, cx);
-                } else {
-                    this.place_pin(&dragged.path, slot, cx);
-                }
-            }))
+            .on_drop(
+                self.on_window(move |this, dragged: &DraggedPin, window, cx| {
+                    cx.stop_propagation();
+                    let slot = crate::settings::PinSlot::Tile(ix);
+                    if dragged.from_tile {
+                        // The tiles already reordered live while it moved: the drop only settles it.
+                        this.drop_tile(&dragged.path, window, cx);
+                    } else {
+                        this.place_pin(&dragged.path, slot, cx);
+                    }
+                }),
+            )
             .on_click(self.on_window(move |this, e: &ClickEvent, window, cx| {
                 this.open_clicked(open.clone(), e.modifiers(), window, cx);
             }))
@@ -466,32 +468,47 @@ impl Sidebar {
             .gap(theme::s_4())
             .rounded(theme::r_8())
             .when(add_slot.is_some() || self.list_invites_tiles(cx), |d| {
-                d.bg(theme::signal_wash())
-                    .child(div().absolute().debug_selector(|| "tiles-invite".to_owned()))
+                d.bg(theme::signal_wash()).child(
+                    div()
+                        .absolute()
+                        .debug_selector(|| "tiles-invite".to_owned()),
+                )
             })
             .children(tiles)
             .children(add_slot)
-            .on_drag_move(self.on_window(|this, e: &DragMoveEvent<DraggedTab>, _, cx| {
-                this.tiles_hover(e, cx);
-            }))
+            .on_drag_move(
+                self.on_window(|this, e: &DragMoveEvent<DraggedTab>, _, cx| {
+                    this.tiles_hover(e, cx);
+                }),
+            )
             // A favorite from the list over the space after the last tile becomes one again.
-            .on_drag_move(self.on_window(|this, e: &DragMoveEvent<DraggedPin>, _, cx| {
-                this.pin_over_tiles(e, cx);
-            }))
-            .on_drag_move(self.on_window(|this, e: &DragMoveEvent<DraggedFiles>, _, cx| {
-                this.tiles_hover(e, cx);
-            }))
-            .on_drag_move(self.on_window(|this, e: &DragMoveEvent<ExternalPaths>, _, cx| {
-                this.tiles_hover(e, cx);
-            }))
+            .on_drag_move(
+                self.on_window(|this, e: &DragMoveEvent<DraggedPin>, _, cx| {
+                    this.pin_over_tiles(e, cx);
+                }),
+            )
+            .on_drag_move(
+                self.on_window(|this, e: &DragMoveEvent<DraggedFiles>, _, cx| {
+                    this.tiles_hover(e, cx);
+                }),
+            )
+            .on_drag_move(
+                self.on_window(|this, e: &DragMoveEvent<ExternalPaths>, _, cx| {
+                    this.tiles_hover(e, cx);
+                }),
+            )
             // Between the tiles: the dragged folders join them at the end.
             .drop_target(Workspace::favorites_gap_place(
                 PinSlot::Tile(tile_count),
-                "fav-tiles", self.workspace.clone()))
+                "fav-tiles",
+                self.workspace.clone(),
+            ))
             .with_pin_drops(&self.workspace)
-            .on_drop(self.on_window(move |this, dragged: &DraggedPin, window, cx| {
-                this.drop_pin_between_tiles(dragged, tile_count, window, cx);
-            }))
+            .on_drop(
+                self.on_window(move |this, dragged: &DraggedPin, window, cx| {
+                    this.drop_pin_between_tiles(dragged, tile_count, window, cx);
+                }),
+            )
             .into_any_element()
     }
 

@@ -101,12 +101,15 @@ fn undo_line(panel: &SettingsPanel, cx: &mut Context<SettingsPanel>) -> AnyEleme
                 .child(text),
         )
         .child(
-            Button::new("settings-layout-undo", t!("settings.reset_undo").into_owned())
-                .key_stop()
-                .track_focus(&panel.layout_undo_focus)
-                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                    this.undo_layout(window, cx);
-                })),
+            Button::new(
+                "settings-layout-undo",
+                t!("settings.reset_undo").into_owned(),
+            )
+            .key_stop()
+            .track_focus(&panel.layout_undo_focus)
+            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.undo_layout(window, cx);
+            })),
         )
         .into_any_element()
 }

@@ -230,28 +230,38 @@ impl Render for Workspace {
                 this.open_welcome(false, None, window, cx);
             }))
             .on_key_down(cx.listener(Self::on_key_down))
-            .on_action(cx.listener(|this, a: &crate::explorer::FocusComputerSearch, window, cx| {
-                this.page_key(window, cx, |e, window, cx| e.focus_computer_search(a, window, cx));
-            }))
-            .on_action(cx.listener(|this, a: &crate::explorer::FocusSearch, window, cx| {
-                this.page_key(window, cx, |e, window, cx| e.focus_search(a, window, cx));
-            }))
-            .on_action(cx.listener(|this, a: &crate::explorer::FocusFilter, window, cx| {
-                // A page with a search box of its own (the Recycle Bin, Home) keeps the key
-                // (#559); otherwise the page steps aside for the folder under it (#77).
-                if !this.focus_page_search(window, cx) {
-                    this.page_key(window, cx, |e, window, cx| e.focus_filter(a, window, cx));
-                }
-            }))
-            .on_action(cx.listener(|this, a: &crate::explorer::FocusPathBar, window, cx| {
-                // Home has the path bar too (#479): the key edits it there, and Home stays.
-                if let Some(home) = this.home_focus(cx) {
-                    let view = this.active_view().clone();
-                    view.update(cx, |e, cx| e.edit_path_on_home(home, window, cx));
-                    return;
-                }
-                this.page_key(window, cx, |e, window, cx| e.focus_path_bar(a, window, cx));
-            }))
+            .on_action(cx.listener(
+                |this, a: &crate::explorer::FocusComputerSearch, window, cx| {
+                    this.page_key(window, cx, |e, window, cx| {
+                        e.focus_computer_search(a, window, cx);
+                    });
+                },
+            ))
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::FocusSearch, window, cx| {
+                    this.page_key(window, cx, |e, window, cx| e.focus_search(a, window, cx));
+                }),
+            )
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::FocusFilter, window, cx| {
+                    // A page with a search box of its own (the Recycle Bin, Home) keeps the key
+                    // (#559); otherwise the page steps aside for the folder under it (#77).
+                    if !this.focus_page_search(window, cx) {
+                        this.page_key(window, cx, |e, window, cx| e.focus_filter(a, window, cx));
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::FocusPathBar, window, cx| {
+                    // Home has the path bar too (#479): the key edits it there, and Home stays.
+                    if let Some(home) = this.home_focus(cx) {
+                        let view = this.active_view().clone();
+                        view.update(cx, |e, cx| e.edit_path_on_home(home, window, cx));
+                        return;
+                    }
+                    this.page_key(window, cx, |e, window, cx| e.focus_path_bar(a, window, cx));
+                }),
+            )
             .on_action(cx.listener(|this, a: &crate::explorer::GoUp, window, cx| {
                 // Nothing is above Home (#878); its Up button is disabled too.
                 if this.home_open() {
@@ -269,35 +279,47 @@ impl Render for Workspace {
             }))
             // Back and forward on a page, as the mouse buttons there: the pane steps through its
             // history, pages included.
-            .on_action(cx.listener(|this, a: &crate::explorer::GoBack, window, cx| {
-                let view = this.active_view().clone();
-                view.update(cx, |e, cx| e.go_back(a, window, cx));
-            }))
-            .on_action(cx.listener(|this, a: &crate::explorer::GoForward, window, cx| {
-                let view = this.active_view().clone();
-                view.update(cx, |e, cx| e.go_forward(a, window, cx));
-            }))
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::GoBack, window, cx| {
+                    let view = this.active_view().clone();
+                    view.update(cx, |e, cx| e.go_back(a, window, cx));
+                }),
+            )
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::GoForward, window, cx| {
+                    let view = this.active_view().clone();
+                    view.update(cx, |e, cx| e.go_forward(a, window, cx));
+                }),
+            )
             // From a page or the sidebar; a pane with the keyboard undoes by itself.
-            .on_action(cx.listener(|this, a: &crate::explorer::UndoFileOp, window, cx| {
-                let view = this.active_view().clone();
-                view.update(cx, |e, cx| e.undo_file_op(a, window, cx));
-            }))
-            .on_action(cx.listener(|this, a: &crate::explorer::RedoFileOp, window, cx| {
-                let view = this.active_view().clone();
-                view.update(cx, |e, cx| e.redo_file_op(a, window, cx));
-            }))
-            .capture_action(cx.listener(|this, _: &crate::explorer::GoBack, window, cx| {
-                if Self::across_tabs(cx) {
-                    cx.stop_propagation();
-                    this.step_timeline(true, window, cx);
-                }
-            }))
-            .capture_action(cx.listener(|this, _: &crate::explorer::GoForward, window, cx| {
-                if Self::across_tabs(cx) {
-                    cx.stop_propagation();
-                    this.step_timeline(false, window, cx);
-                }
-            }))
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::UndoFileOp, window, cx| {
+                    let view = this.active_view().clone();
+                    view.update(cx, |e, cx| e.undo_file_op(a, window, cx));
+                }),
+            )
+            .on_action(
+                cx.listener(|this, a: &crate::explorer::RedoFileOp, window, cx| {
+                    let view = this.active_view().clone();
+                    view.update(cx, |e, cx| e.redo_file_op(a, window, cx));
+                }),
+            )
+            .capture_action(
+                cx.listener(|this, _: &crate::explorer::GoBack, window, cx| {
+                    if Self::across_tabs(cx) {
+                        cx.stop_propagation();
+                        this.step_timeline(true, window, cx);
+                    }
+                }),
+            )
+            .capture_action(
+                cx.listener(|this, _: &crate::explorer::GoForward, window, cx| {
+                    if Self::across_tabs(cx) {
+                        cx.stop_propagation();
+                        this.step_timeline(false, window, cx);
+                    }
+                }),
+            )
             // Mouse back/forward act on release, like File Explorer and browsers (#497).
             .capture_any_mouse_up(cx.listener(|this, event: &MouseUpEvent, window, cx| {
                 let MouseButton::Navigate(direction) = event.button else {
@@ -410,7 +432,8 @@ impl Render for Workspace {
             }))
             // Dismissed: the veil and panel fade out together, inert.
             .children(
-                self.palette.closing
+                self.palette
+                    .closing
                     .as_ref()
                     .filter(|_| self.palette.open.is_none())
                     .map(|ghost| {
@@ -697,8 +720,8 @@ impl Workspace {
                         } else {
                             self.unpinned_tab_width(side)
                         })
-                            .min_w(crate::theme::scaled_px(tabstrip::TITLE_TAB_MIN_W))
-                            .flex_shrink(1.)
+                        .min_w(crate::theme::scaled_px(tabstrip::TITLE_TAB_MIN_W))
+                        .flex_shrink(1.)
                     })
                     .child({
                         let strip_close = self.strip_close_shown(ix);

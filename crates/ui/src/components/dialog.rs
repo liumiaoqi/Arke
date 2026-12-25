@@ -252,6 +252,10 @@ fn snapping(buttons: AnyElement, out: bool, window: &mut Window, cx: &mut App) -
 }
 
 impl RenderOnce for Dialog {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the dialog's parts are one element tree"
+    )]
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             title,
@@ -273,10 +277,17 @@ impl RenderOnce for Dialog {
         let refine = std::mem::take(panel.style());
         let mut panel = panel
             .a11y(
-                if alert { Role::AlertDialog } else { Role::Dialog },
+                if alert {
+                    Role::AlertDialog
+                } else {
+                    Role::Dialog
+                },
                 title.clone(),
             )
-            .when_some(message.clone(), gpui::StatefulInteractiveElement::aria_description)
+            .when_some(
+                message.clone(),
+                gpui::StatefulInteractiveElement::aria_description,
+            )
             .when_some(scope, |d, scope| {
                 let back = scope.clone();
                 d.on_action(move |_: &DialogNext, window, cx| {

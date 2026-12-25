@@ -176,12 +176,7 @@ impl Layout {
                         .flex()
                         .flex_col()
                         // Long text takes this room before it runs under the bottom row.
-                        .child(
-                            div()
-                                .flex_grow(1.)
-                                .min_h(theme::s_24().min(top))
-                                .max_h(top),
-                        )
+                        .child(div().flex_grow(1.).min_h(theme::s_24().min(top)).max_h(top))
                         .child(words.flex_none()),
                 )
                 .child(

@@ -352,10 +352,10 @@ fn ids_by_whole_paths(paths: &[PathBuf], go_on: &dyn Fn() -> bool) -> Option<Vec
     });
     Some(if let Some(folder) = folder {
         let items: Vec<Vec<u8>> = pidls.0[..paths.len()]
-                .iter()
-                // SAFETY: the item's PIDL is valid; its last ID points into it.
-                .map(|p| bytes_of(unsafe { ILFindLastID(p.cast_const()) }))
-                .collect();
+            .iter()
+            // SAFETY: the item's PIDL is valid; its last ID points into it.
+            .map(|p| bytes_of(unsafe { ILFindLastID(p.cast_const()) }))
+            .collect();
         cida_bytes(&bytes_of(folder.cast_const()), &items)
     } else {
         // The desktop (just a terminator) as the folder, so full IDs are its children.

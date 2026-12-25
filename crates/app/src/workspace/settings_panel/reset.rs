@@ -490,12 +490,17 @@ impl SettingsPanel {
                         .child(text),
                 )
                 .child(
-                    Button::new("settings-reset-undo", t!("settings.reset_undo").into_owned())
-                        .key_stop()
-                        .track_focus(&self.undo_focus)
-                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    Button::new(
+                        "settings-reset-undo",
+                        t!("settings.reset_undo").into_owned(),
+                    )
+                    .key_stop()
+                    .track_focus(&self.undo_focus)
+                    .on_click(cx.listener(
+                        |this, _: &ClickEvent, window, cx| {
                             this.undo_reset(window, cx);
-                        })),
+                        },
+                    )),
                 )
                 .into_any_element(),
         )

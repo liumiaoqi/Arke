@@ -100,9 +100,7 @@ impl Sidebar {
             .rounded(theme::r_8())
             .when(gap, |d| {
                 // A row's height with its border, so the rows under it don't move when it opens.
-                d.h(theme::h_row_side())
-                    .overflow_hidden()
-                    .mx(theme::s_4())
+                d.h(theme::h_row_side()).overflow_hidden().mx(theme::s_4())
             })
             .when(lands, |d| {
                 // Where it lands, drawn like the block that showed the list takes it.
@@ -135,9 +133,11 @@ impl Sidebar {
             .on_drag(dragged, move |dragged, grab, _, cx| {
                 start_pin_drag(&workspace, dragged, grab, cx)
             })
-            .on_drop(self.on_window(move |this, dragged: &DraggedPin, window, cx| {
-                this.drop_pin_in_list(dragged, slot, window, cx);
-            }));
+            .on_drop(
+                self.on_window(move |this, dragged: &DraggedPin, window, cx| {
+                    this.drop_pin_in_list(dragged, slot, window, cx);
+                }),
+            );
         match crate::workspace::pin_flash(path) {
             // Just pinned here: background fades out from the accent color.
             Some(serial) => row
@@ -171,9 +171,11 @@ impl Sidebar {
             .text_size(theme::fs_12())
             .text_color(theme::text())
             .child(t!("sidebar.drop_to_list").into_owned())
-            .on_drag_move(self.on_window(|this, e: &DragMoveEvent<DraggedPin>, _, cx| {
-                this.pin_over_list(PinSlot::List(0), e, cx);
-            }))
+            .on_drag_move(
+                self.on_window(|this, e: &DragMoveEvent<DraggedPin>, _, cx| {
+                    this.pin_over_list(PinSlot::List(0), e, cx);
+                }),
+            )
             .on_drop(self.on_window(|this, dragged: &DraggedPin, window, cx| {
                 this.drop_pin_in_list(dragged, PinSlot::List(0), window, cx);
             }))
@@ -209,6 +211,10 @@ impl Sidebar {
     /// the list below them: favorites whose name doesn't fit on a tile (#174), then the pinned
     /// folders. `rule`: it is right under the tabs, so a rule sets it apart; `offset`: where its
     /// rows start in the list they are drawn in.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the heading, the tiles and the list are one section"
+    )]
     pub(super) fn render_pins(
         &self,
         current: Option<&Path>,
@@ -291,15 +297,21 @@ impl Sidebar {
                             && self.pin_target.slot() == Some(PinSlot::List(0)),
                         |d| d.child(pindrop::insertion_mark(false, false)),
                     )
-                    .on_drag_move(self.on_window(|this, e: &DragMoveEvent<DraggedTab>, _, cx| {
-                        this.pin_hover_at(PinSlot::List(0), e, cx);
-                    }))
+                    .on_drag_move(
+                        self.on_window(|this, e: &DragMoveEvent<DraggedTab>, _, cx| {
+                            this.pin_hover_at(PinSlot::List(0), e, cx);
+                        }),
+                    )
                     .drop_target(Workspace::favorites_gap_place(
                         PinSlot::List(0),
-                        "fav-heading", self.workspace.clone()))
-                    .on_drag_move(self.on_window(|this, e: &DragMoveEvent<DraggedPin>, _, cx| {
-                        this.pin_over_list(PinSlot::List(0), e, cx);
-                    }))
+                        "fav-heading",
+                        self.workspace.clone(),
+                    ))
+                    .on_drag_move(
+                        self.on_window(|this, e: &DragMoveEvent<DraggedPin>, _, cx| {
+                            this.pin_over_list(PinSlot::List(0), e, cx);
+                        }),
+                    )
                     .with_pin_drops(&self.workspace)
                     // Dropping on the heading puts it first in the list.
                     .on_drop(self.on_window(|this, dragged: &DraggedPin, window, cx| {
@@ -583,7 +595,12 @@ impl Sidebar {
             .on_mouse_down(
                 MouseButton::Middle,
                 self.on_window(|this, e: &MouseDownEvent, window, cx| {
-                    this.open_page_in_background(super::super::pages::PageKind::Recycle, e.modifiers.control, window, cx);
+                    this.open_page_in_background(
+                        super::super::pages::PageKind::Recycle,
+                        e.modifiers.control,
+                        window,
+                        cx,
+                    );
                 }),
             )
             .on_mouse_down(

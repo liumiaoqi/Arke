@@ -325,7 +325,7 @@ fn place_on_screens(
 /// as `logical_width` logical ones. `None` for an empty monitor.
 pub(crate) fn monitor_scale(device_width: i32, logical_width: f32) -> Option<f32> {
     let device_width = device_width as f32;
-    (logical_width > 0. && device_width > 0.).then(|| device_width / logical_width)
+    (logical_width > 0. && device_width > 0.).then_some(device_width / logical_width)
 }
 
 /// The window rectangle (left, top, width, height in device pixels) that puts a window's content

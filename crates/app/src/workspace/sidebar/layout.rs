@@ -739,9 +739,7 @@ impl Sidebar {
                             // The line under the tabs dragged: the tabs take up to that height
                             // and the sections below give way first, as the places above the
                             // tabs do (#1866).
-                            (true, Some(height)) => {
-                                frame.flex_shrink(1.).max_h(height).min_h(min)
-                            }
+                            (true, Some(height)) => frame.flex_shrink(1.).max_h(height).min_h(min),
                             // Not dragged: the tabs keep room for a few before the sections below
                             // take theirs.
                             (true, None) => frame

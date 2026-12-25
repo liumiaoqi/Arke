@@ -325,7 +325,8 @@ impl Render for Explorer {
             // preview's text drops what is selected of it, so Ctrl+C copies files again (#273).
             .on_any_mouse_down(cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 this.activate_on_press(cx);
-                this.preview.update(cx, |p, cx| p.pressed_at(e.position, cx));
+                this.preview
+                    .update(cx, |p, cx| p.pressed_at(e.position, cx));
             }))
             .map(|d| Self::mouse_navigation(d, cx))
             // The layout editor arranges the active pane's bar; the other side of a split tab
@@ -565,32 +566,32 @@ impl Explorer {
             self.preview_cue
                 .slide(
                     div()
-                .id("preview-pane")
-                .debug_selector(|| "preview-pane".to_owned())
-                // A click here leaves the search box (and the path being edited), as one on the
-                // list does; the preview itself takes no focus.
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                        this.cancel_path_edit(window, cx);
-                    }),
-                )
-                .a11y(gpui::Role::Region, t!("settings.preview"))
-                .when_some(
-                    description,
-                    gpui::StatefulInteractiveElement::aria_description,
-                )
-                .relative()
-                .flex()
-                .flex_none()
-                .h_full()
-                .child(pane)
-                .child(self.preview_resize_handle(false, cx))
-                // Drops land in this pane's folder here too, not only over the list: dragging
-                // to the other side of a split shouldn't depend on missing its preview pane.
-                .when_some(self.current_path().map(Path::to_path_buf), |d, here| {
-                    accept_drops_into(d, here, cx)
-                }),
+                        .id("preview-pane")
+                        .debug_selector(|| "preview-pane".to_owned())
+                        // A click here leaves the search box (and the path being edited), as one on the
+                        // list does; the preview itself takes no focus.
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                                this.cancel_path_edit(window, cx);
+                            }),
+                        )
+                        .a11y(gpui::Role::Region, t!("settings.preview"))
+                        .when_some(
+                            description,
+                            gpui::StatefulInteractiveElement::aria_description,
+                        )
+                        .relative()
+                        .flex()
+                        .flex_none()
+                        .h_full()
+                        .child(pane)
+                        .child(self.preview_resize_handle(false, cx))
+                        // Drops land in this pane's folder here too, not only over the list: dragging
+                        // to the other side of a split shouldn't depend on missing its preview pane.
+                        .when_some(self.current_path().map(Path::to_path_buf), |d, here| {
+                            accept_drops_into(d, here, cx)
+                        }),
                     window,
                     crate::motion::ease_out,
                     crate::motion::SLIDE_LG,
@@ -638,34 +639,34 @@ impl Explorer {
             self.preview_cue
                 .slide(
                     div()
-                .id("shared-preview")
-                .debug_selector(|| "shared-preview".to_owned())
-                // A click here leaves the search box, as one in the single-pane preview does.
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                        this.cancel_path_edit(window, cx);
-                    }),
-                )
-                .a11y(gpui::Role::Region, t!("settings.preview"))
-                .when_some(
-                    description,
-                    gpui::StatefulInteractiveElement::aria_description,
-                )
-                // It covers the end of the right pane's box: no hover or clicks reach the pane.
-                .occlude()
-                .relative()
-                .size_full()
-                .flex()
-                .rounded(theme::r_paper())
-                .bg(theme::paper())
-                .shadow(theme::elev_2())
-                .children(contents)
-                .child(self.preview_resize_handle(true, cx))
-                // Drops land in the folder of the side it shows.
-                .when_some(self.current_path().map(Path::to_path_buf), |d, here| {
-                    accept_drops_into(d, here, cx)
-                }),
+                        .id("shared-preview")
+                        .debug_selector(|| "shared-preview".to_owned())
+                        // A click here leaves the search box, as one in the single-pane preview does.
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                                this.cancel_path_edit(window, cx);
+                            }),
+                        )
+                        .a11y(gpui::Role::Region, t!("settings.preview"))
+                        .when_some(
+                            description,
+                            gpui::StatefulInteractiveElement::aria_description,
+                        )
+                        // It covers the end of the right pane's box: no hover or clicks reach the pane.
+                        .occlude()
+                        .relative()
+                        .size_full()
+                        .flex()
+                        .rounded(theme::r_paper())
+                        .bg(theme::paper())
+                        .shadow(theme::elev_2())
+                        .children(contents)
+                        .child(self.preview_resize_handle(true, cx))
+                        // Drops land in the folder of the side it shows.
+                        .when_some(self.current_path().map(Path::to_path_buf), |d, here| {
+                            accept_drops_into(d, here, cx)
+                        }),
                     window,
                     crate::motion::ease_out,
                     crate::motion::SLIDE_LG,

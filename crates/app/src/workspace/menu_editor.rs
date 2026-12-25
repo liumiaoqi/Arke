@@ -1380,7 +1380,9 @@ fn kind_bar(editor: &Editor, ui: &Ui, weak: &WeakEntity<SettingsPanel>) -> AnyEl
         .border_color(theme::line())
         // The dropdown is read as "Menu", its value the kind shown.
         .when(a11y, |d| {
-            d.child(crate::a11y::label_scope(t!("menuorder.kind").into_owned().into()))
+            d.child(crate::a11y::label_scope(
+                t!("menuorder.kind").into_owned().into(),
+            ))
         })
         .child(div().flex_none().child(kind))
         .when(a11y, |d| d.child(crate::a11y::end_label_scope()))
@@ -1996,7 +1998,10 @@ fn shown_row(
         )
         // Told as the real menu's rows tell theirs ("Alt+Enter"), not left to be read out of the
         // drawn text (#1842).
-        .when_some(shortcut, gpui::StatefulInteractiveElement::aria_keyshortcuts)
+        .when_some(
+            shortcut,
+            gpui::StatefulInteractiveElement::aria_keyshortcuts,
+        )
         .group(group.clone())
         .relative()
         .h(row_h())

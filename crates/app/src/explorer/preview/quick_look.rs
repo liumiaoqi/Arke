@@ -871,7 +871,12 @@ impl PreviewPane {
                             return false;
                         }
                         if e.modifiers.control {
-                            this.look_zoom_wheel(e.position, wheel_notches(delta.y, line), scale, cx);
+                            this.look_zoom_wheel(
+                                e.position,
+                                wheel_notches(delta.y, line),
+                                scale,
+                                cx,
+                            );
                             return true;
                         }
                         this.look_wheel_pages(delta, cx)
@@ -1170,8 +1175,12 @@ impl PreviewPane {
             .relative()
             .size_full()
             .overflow_hidden()
-            .when(self.previewer.zoom.on, |d| d.cursor(gpui::CursorStyle::OpenHand))
-            .when(!self.previewer.zoom.on, |d| d.cursor(gpui::CursorStyle::PointingHand))
+            .when(self.previewer.zoom.on, |d| {
+                d.cursor(gpui::CursorStyle::OpenHand)
+            })
+            .when(!self.previewer.zoom.on, |d| {
+                d.cursor(gpui::CursorStyle::PointingHand)
+            })
             .child(capture)
             .child(picture)
             .children(sharp)
@@ -1202,7 +1211,9 @@ impl PreviewPane {
                         return;
                     };
                     let moved = e.position - start;
-                    if moved.x.abs() < crate::theme::scaled_px(4.) && moved.y.abs() < crate::theme::scaled_px(4.) {
+                    if moved.x.abs() < crate::theme::scaled_px(4.)
+                        && moved.y.abs() < crate::theme::scaled_px(4.)
+                    {
                         this.toggle_zoom(e.position, window.scale_factor(), cx);
                     }
                     cx.stop_propagation();

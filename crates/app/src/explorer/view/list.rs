@@ -499,15 +499,17 @@ impl Explorer {
                 }),
             )
             // The first moves of a right drag, before the window-wide listener exists.
-            .on_mouse_move(cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
-                if this.right_press.is_some() {
-                    this.right_press_moved(event, window, cx);
-                }
-                // Single-click mode: resting on the item selects it (#46).
-                this.on_row_pointer_move(ix, event, window, cx);
-                this.hover_info_moved(Spot::List(ix), event, window, cx);
-                this.stick_stroke(ix, event, cx);
-            }))
+            .on_mouse_move(
+                cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
+                    if this.right_press.is_some() {
+                        this.right_press_moved(event, window, cx);
+                    }
+                    // Single-click mode: resting on the item selects it (#46).
+                    this.on_row_pointer_move(ix, event, window, cx);
+                    this.hover_info_moved(Spot::List(ix), event, window, cx);
+                    this.stick_stroke(ix, event, cx);
+                }),
+            )
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if !*hovered {
                     this.on_row_pointer_left(ix);
@@ -1203,20 +1205,17 @@ impl Explorer {
         let list = uniform_list(
             "files",
             items,
-            cx.processor(
-                move |this, range: Range<usize>, _window, cx| {
-                    let groups = this.groups();
-                    if let Some(similar) = this.similar_row() {
-                        let groups = groups.as_deref();
-                        return this
-                            .render_rows_around_similar(similar, groups, range, focused, cx);
-                    }
-                    if let Some(groups) = groups {
-                        return this.render_grouped_rows(&groups, range, focused, cx);
-                    }
-                    this.render_rows(range, focused, cx)
-                },
-            ),
+            cx.processor(move |this, range: Range<usize>, _window, cx| {
+                let groups = this.groups();
+                if let Some(similar) = this.similar_row() {
+                    let groups = groups.as_deref();
+                    return this.render_rows_around_similar(similar, groups, range, focused, cx);
+                }
+                if let Some(groups) = groups {
+                    return this.render_grouped_rows(&groups, range, focused, cx);
+                }
+                this.render_rows(range, focused, cx)
+            }),
         )
         .track_scroll(&self.scroll)
         // A sideways swipe is back or forward (#70), not a scroll down the list.
@@ -1277,9 +1276,11 @@ impl Explorer {
                 Rc::clone(&self.scrollbar_drag),
             ))
             // Where the items lit by a tag are (`tagging/places.rs`).
-            .children(self.lit_marks().map(|marks| {
-                crate::scrollbar::marks(handle.0.borrow().base_handle.clone(), marks)
-            }))
+            .children(
+                self.lit_marks().map(|marks| {
+                    crate::scrollbar::marks(handle.0.borrow().base_handle.clone(), marks)
+                }),
+            )
             .into_any_element()
     }
 
@@ -1667,6 +1668,10 @@ impl Explorer {
     }
 
     /// One search hit's row (`ix` in the hits).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one row draws the name, path, snippets and marks"
+    )]
     fn search_row(
         &self,
         ix: usize,
@@ -1743,9 +1748,11 @@ impl Explorer {
                                             .child(decor.name_text())
                                             .on_mouse_down(
                                                 MouseButton::Left,
-                                                cx.listener(move |this, _: &MouseDownEvent, _, _| {
-                                                    this.on_name_pressed(ix);
-                                                }),
+                                                cx.listener(
+                                                    move |this, _: &MouseDownEvent, _, _| {
+                                                        this.on_name_pressed(ix);
+                                                    },
+                                                ),
                                             ),
                                     )
                                     .children(Self::row_tags(decor, false, cx)),
@@ -1774,7 +1781,11 @@ impl Explorer {
                     move || format!("date:{rel}")
                 }),
             )
-            .child(size_cell(entry, self.hit_size(hit), crate::prefs::size_width()))
+            .child(size_cell(
+                entry,
+                self.hit_size(hit),
+                crate::prefs::size_width(),
+            ))
             .into_any_element()
     }
 
@@ -2027,15 +2038,21 @@ impl Explorer {
             .on_action(once(cx.listener(Self::open_location)))
             .on_action(cx.listener(Self::move_left))
             .on_action(cx.listener(Self::move_right))
-            .on_action(cx.listener(|this, _: &super::super::LookZoomIn, window, cx| {
-                this.look_zoom_key(Some(1), window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &super::super::LookZoomOut, window, cx| {
-                this.look_zoom_key(Some(-1), window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &super::super::LookZoomReset, window, cx| {
-                this.look_zoom_key(None, window, cx);
-            }))
+            .on_action(
+                cx.listener(|this, _: &super::super::LookZoomIn, window, cx| {
+                    this.look_zoom_key(Some(1), window, cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &super::super::LookZoomOut, window, cx| {
+                    this.look_zoom_key(Some(-1), window, cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &super::super::LookZoomReset, window, cx| {
+                    this.look_zoom_key(None, window, cx);
+                }),
+            )
             .on_action(cx.listener(|this, _: &super::super::LookOpenWith, _, cx| {
                 this.look_open_with_key(cx);
             }))

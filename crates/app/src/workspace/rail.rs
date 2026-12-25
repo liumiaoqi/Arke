@@ -927,8 +927,7 @@ impl Sidebar {
             // which scroll on their own when the window is short, then the buttons.
             .when(!workspaces.is_empty(), |d| {
                 d.child(super::sidebar::scrolling(
-                    stacked("rail-workspaces")
-                        .a11y(gpui::Role::Group, t!("workspaces.title")),
+                    stacked("rail-workspaces").a11y(gpui::Role::Group, t!("workspaces.title")),
                     workspaces,
                     &self.rail_foot_scroll,
                     // The tabs and then the places give way first: they are many more, and the

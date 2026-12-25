@@ -158,11 +158,16 @@ fn toggle(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     // A new id per state, so the tooltip from before the click doesn't linger.
-    crate::components::Toggle::new(SharedString::from(format!("{id}-{on}")), icon, tip.clone(), on)
-        .into_div()
-        // The id without the state, so the keyboard stays on it.
-        .toolbar_button(id, on_click)
-        .tooltip_below(tip)
+    crate::components::Toggle::new(
+        SharedString::from(format!("{id}-{on}")),
+        icon,
+        tip.clone(),
+        on,
+    )
+    .into_div()
+    // The id without the state, so the keyboard stays on it.
+    .toolbar_button(id, on_click)
+    .tooltip_below(tip)
 }
 
 /// The short label on a compared item: "Only here", "Newer", "Older" or "Differs", always text

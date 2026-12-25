@@ -118,7 +118,8 @@ impl super::sidebar::Sidebar {
             .on_click(self.on_window(move |this, e: &ClickEvent, window, cx| {
                 // Home while it is shown stays: closing it would close the tab that was
                 // opened for it (#581), and File Explorer's Home doesn't toggle either.
-                if !this.ctrl_clicked_page(super::pages::PageKind::Home, e.modifiers(), window, cx) {
+                if !this.ctrl_clicked_page(super::pages::PageKind::Home, e.modifiers(), window, cx)
+                {
                     this.open_home(false, window, cx);
                 }
             }))
@@ -126,7 +127,12 @@ impl super::sidebar::Sidebar {
             .on_mouse_down(
                 gpui::MouseButton::Middle,
                 self.on_window(|this, e: &gpui::MouseDownEvent, window, cx| {
-                    this.open_page_in_background(super::pages::PageKind::Home, e.modifiers.control, window, cx);
+                    this.open_page_in_background(
+                        super::pages::PageKind::Home,
+                        e.modifiers.control,
+                        window,
+                        cx,
+                    );
                 }),
             )
             .on_mouse_down(

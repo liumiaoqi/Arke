@@ -226,7 +226,9 @@ pub(super) fn name_cell(
                 })
                 // Screen readers name the box "Rename".
                 .when(crate::a11y::active(), |d| {
-                    d.child(crate::a11y::label_scope(t!("menu.rename").into_owned().into()))
+                    d.child(crate::a11y::label_scope(
+                        t!("menu.rename").into_owned().into(),
+                    ))
                 })
                 .child(input)
                 .when(crate::a11y::active(), |d| {

@@ -372,7 +372,11 @@ fn button(
         .relative()
         .h(theme::h_ctl())
         .min_w(theme::h_ctl())
-        .px(if speed.is_some() { theme::s_8() } else { px(0.) })
+        .px(if speed.is_some() {
+            theme::s_8()
+        } else {
+            px(0.)
+        })
         .gap(theme::s_6())
         .flex()
         .flex_none()

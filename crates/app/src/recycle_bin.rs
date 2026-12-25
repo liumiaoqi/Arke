@@ -1390,7 +1390,9 @@ impl RecycleBin {
             div()
                 .id("recycle-menu-keys")
                 .role(gpui::Role::Menu)
-                .when(active, |d| d.aria_label(t!("a11y.context_menu").into_owned()))
+                .when(active, |d| {
+                    d.aria_label(t!("a11y.context_menu").into_owned())
+                })
                 .children(told)
                 .absolute()
                 .size_0()
@@ -2669,7 +2671,11 @@ impl RecycleBin {
                     || list >= name_min() + rows_fixed(true, None);
                 let room = list - name_min() - rows_fixed(show_from, Some(col));
                 let wanted = start + from - e.position.x;
-                let width = if wanted > start { wanted.min(room.max(start)) } else { wanted };
+                let width = if wanted > start {
+                    wanted.min(room.max(start))
+                } else {
+                    wanted
+                };
                 crate::prefs::set_width(col, Some(width), cx);
                 cx.notify();
             }

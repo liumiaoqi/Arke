@@ -2181,11 +2181,7 @@ impl Element for TextElement {
                 )
             };
             let (first, rest) = selection_spans(glyph_edges(&line), line.width(), &selected_range);
-            (
-                first.map(&quad),
-                rest.into_iter().map(&quad).collect(),
-                None,
-            )
+            (first.map(quad), rest.into_iter().map(&quad).collect(), None)
         };
         PrepaintState {
             line: Some(line),

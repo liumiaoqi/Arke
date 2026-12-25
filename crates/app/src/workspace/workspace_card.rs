@@ -481,7 +481,6 @@ impl WorkspaceCard {
                     .id("workspace-card-file")
                     .debug_selector(|| "workspace-card-file".to_owned())
                     .a11y_button(file.clone())
-
                     .key_stop()
                     .flex_none()
                     .h(theme::h_ctl_md())

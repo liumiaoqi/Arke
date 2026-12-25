@@ -241,13 +241,14 @@ impl RenderOnce for Switch {
                     // the switch just clicked (the pointer is still on it) shows.
                     .when(on, |d| d.active(|s| s.bg(theme::accent_pressed())))
                     .when_some(on_toggle, |d, handler| {
-                    d.on_click(move |_, window, cx| {
-                        let serial = LAST_TOGGLE
-                            .with_borrow(|last| last.as_ref().map_or(0, |(_, serial)| serial + 1));
-                        LAST_TOGGLE.set(Some((clicked.clone(), serial)));
-                        handler(!on, window, cx);
+                        d.on_click(move |_, window, cx| {
+                            let serial = LAST_TOGGLE.with_borrow(|last| {
+                                last.as_ref().map_or(0, |(_, serial)| serial + 1)
+                            });
+                            LAST_TOGGLE.set(Some((clicked.clone(), serial)));
+                            handler(!on, window, cx);
+                        })
                     })
-                })
             });
         el.style().refine(&refine);
         match playing {

@@ -448,7 +448,6 @@ impl Explorer {
             .a11y_item(ix, state.selected, self.cursor == Some(ix), || {
                 self.item_a11y_label(entry, decor)
             })
-
             .group(group.clone())
             .absolute()
             // Nothing drawn in a tile reaches past it.
@@ -466,9 +465,7 @@ impl Explorer {
                     .rounded(radius)
                     .border_2()
                     .border_color(theme::clear())
-                    .group_drag_over::<TagDrag>(group.clone(), |s| {
-                        s.border_color(theme::signal())
-                    }),
+                    .group_drag_over::<TagDrag>(group.clone(), |s| s.border_color(theme::signal())),
             )
             .children(caption)
             .children(play)

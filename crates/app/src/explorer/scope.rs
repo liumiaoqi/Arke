@@ -1302,20 +1302,15 @@ impl Explorer {
                 // In the path box a long folder name is cut short, so the query keeps its room.
                 .when(always, |d| {
                     d.max_w(crate::theme::width_for_text(160.))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .child(self.scope_chip_label()),
-                        )
+                        .child(div().min_w_0().truncate().child(self.scope_chip_label()))
                         .child(
                             svg()
                                 .path(Icon::ChevronRight.path())
                                 .size(theme::icon_sm())
                                 .flex_none()
-                                .with_transformation(gpui::Transformation::rotate(
-                                    gpui::radians(std::f32::consts::FRAC_PI_2),
-                                ))
+                                .with_transformation(gpui::Transformation::rotate(gpui::radians(
+                                    std::f32::consts::FRAC_PI_2,
+                                )))
                                 .text_color(theme::text_subtle()),
                         )
                 })

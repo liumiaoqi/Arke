@@ -79,17 +79,6 @@ pub fn os_code(err: &std::io::Error) -> String {
         .map_or_else(|| "none".to_owned(), |code| code.to_string())
 }
 
-#[cfg(test)]
-mod os_code_tests {
-    use super::os_code;
-
-    #[test]
-    fn a_system_error_gives_its_code() {
-        assert_eq!(os_code(&std::io::Error::from_raw_os_error(5)), "5");
-        assert_eq!(os_code(&std::io::Error::other("x")), "none");
-    }
-}
-
 /// A drive or a device came or went (Windows: `windows::devnotify`); sent to the UI thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DriveEvent {
@@ -117,4 +106,15 @@ pub enum DriveEvent {
         /// The path it has now.
         to: std::path::PathBuf,
     },
+}
+
+#[cfg(test)]
+mod os_code_tests {
+    use super::os_code;
+
+    #[test]
+    fn a_system_error_gives_its_code() {
+        assert_eq!(os_code(&std::io::Error::from_raw_os_error(5)), "5");
+        assert_eq!(os_code(&std::io::Error::other("x")), "none");
+    }
 }

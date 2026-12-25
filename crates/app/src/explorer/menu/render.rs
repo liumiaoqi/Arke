@@ -880,7 +880,10 @@ impl Explorer {
                     move |this, _, cx| this.a11y_toggle_submenu(level, ix, cx),
                 )
             })
-            .when_some(shortcut, gpui::StatefulInteractiveElement::aria_keyshortcuts)
+            .when_some(
+                shortcut,
+                gpui::StatefulInteractiveElement::aria_keyshortcuts,
+            )
             .group(group)
             .relative()
             .h(theme::h_ctl_sm() + theme::s_4())
@@ -931,7 +934,8 @@ impl Explorer {
             })
             .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
                 if *hovered
-                    && this.pointer_has_moved(crate::popup::to_screen(window, window.mouse_position()))
+                    && this
+                        .pointer_has_moved(crate::popup::to_screen(window, window.mouse_position()))
                 {
                     this.hover_row(level, ix, submenu && enabled, cx);
                 }
