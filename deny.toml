@@ -38,23 +38,6 @@ unmaintained = "workspace"
 ignore-expiry = "P30D"
 patched = "deny"
 
-# zbus 5 (Linux only): a program on the same bus can cut Arke's connection to it. Fixed in 6.9.0,
-# which accesskit_unix and atspi can't take yet (AccessKit/accesskit#881, odilia-app/atspi#391).
-# ci.yml asks crates.io about both and fails once they can. Nothing else may start using zbus 5.
-[[advisories.ignore]]
-id = "RUSTSEC-2026-0724"
-reason = "accesskit_unix and atspi have no release on zbus 6 yet"
-allow = [
-  "accesskit_unix",
-  "arke-platform",
-  "ashpd",
-  "atspi-common",
-  "atspi-proxies",
-  "ksni",
-  "notify-rust",
-  "oo7",
-]
-
 [bans]
 multiple-versions = "allow"
 wildcards = "deny"
