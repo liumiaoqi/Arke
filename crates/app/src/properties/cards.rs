@@ -11,7 +11,6 @@ use arke_core::format::format_size;
 use gpui::{
     AnyElement, App, ClickEvent, Context, SharedString, Window, div, prelude::*, px, relative, svg,
 };
-use rust_i18n::t;
 
 use super::acl::AclState;
 use super::contig::ContigState;

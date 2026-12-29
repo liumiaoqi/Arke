@@ -22,7 +22,6 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding,
     Render, SharedString, Subscription, Window, actions, div, prelude::*,
 };
-use rust_i18n::t;
 
 use crate::components::{Button, Checkbox, Dialog, DialogButtons, DialogWidth, Segmented, segment};
 use crate::net_dialog::{field, label};
