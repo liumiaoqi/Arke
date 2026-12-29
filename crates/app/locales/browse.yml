@@ -5513,24 +5513,6 @@ props.reading:
   uk: Reading…
   sk: Načítava sa…
   cs: Načítá se…
-props.timed_out:
-  en: Took too long, gave up
-  zh-TW: 太久了，已放棄
-  zh-CN: 太久了，已放弃
-  de: Zu lange gedauert, aufgegeben
-  es: Tardó demasiado, se canceló
-  pt-BR: Demorou demais, desistiu
-  ja: 時間がかかりすぎたため中止しました
-  ru: "Слишком долго, отменено"
-  fr: "Trop long, abandonné"
-  ko: "너무 오래 걸려 중단했습니다"
-  th: "ใช้เวลานานเกินไป ยกเลิกแล้ว"
-  vi: Took too long, gave up
-  it: Took too long, gave up
-  pl: Took too long, gave up
-  uk: Took too long, gave up
-  sk: Trvalo príliš dlho, vzdali sme to
-  cs: Trvalo příliš dlouho, vzdali jsme to
 props.fallback:
   en: Fallback
   zh-TW: 退路
